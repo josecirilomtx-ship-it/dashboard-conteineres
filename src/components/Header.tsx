@@ -1,6 +1,7 @@
 "use client";
 
 import { CloudDownload, Container, FileSpreadsheet, FileUp, Loader2, LogOut, RotateCcw } from "lucide-react";
+import MasterControls from "@/components/MasterControls";
 import type { AuthUser } from "@/lib/types";
 import { formatDateTimeBR, formatNumber } from "@/lib/format";
 
@@ -92,6 +93,8 @@ export default function Header({
               <RotateCcw size={16} />
             </button>
           )}
+
+          {user.role === "master" && <MasterControls />}
 
           <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[10px] font-semibold text-indigo-700">

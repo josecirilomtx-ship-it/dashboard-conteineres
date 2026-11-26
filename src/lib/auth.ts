@@ -1,4 +1,4 @@
-import { createHash, createHmac, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { AuthRole, AuthUser } from "@/lib/types";
 
@@ -6,6 +6,7 @@ export type Role = AuthRole;
 export type SessionUser = AuthUser;
 
 export type Session = SessionUser & {
+  sid: string;
   exp: number;
 };
 
@@ -15,9 +16,57 @@ type ViewerUser = {
   role: "viewer";
 };
 
+type ActiveSession = {
+  sid: string;
+  username: string;
+  role: AuthRole;
+  exp: number;
+  loginAt: number;
+  lastSeen: number;
+};
+
+type AuthStore = {
+  sessions: Map<string, ActiveSession>;
+  blocked: Set<string>;
+};
+
+export type AdminViewerSession = {
+  loginAt: number;
+  lastSeen: number;
+  exp: number;
+};
+
+export type AdminViewer = {
+  username: string;
+  blocked: boolean;
+  active: boolean;
+  sessions: AdminViewerSession[];
+};
+
 export const SESSION_COOKIE = "multitex_session";
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
+
+// Estado em memória compartilhado também entre recarregamentos do dev server.
+const GLOBAL_STORE_KEY = "__multitexAuthStore";
+type GlobalWithAuthStore = typeof globalThis & { [GLOBAL_STORE_KEY]?: AuthStore };
+const globalStore = globalThis as GlobalWithAuthStore;
+const store: AuthStore = globalStore[GLOBAL_STORE_KEY] ?? {
+  sessions: new Map<string, ActiveSession>(),
+  blocked: new Set<string>(),
+};
+globalStore[GLOBAL_STORE_KEY] = store;
+
+function nowSeconds(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+function pruneExpiredSessions(): void {
+  const now = nowSeconds();
+  store.sessions.forEach((session, sid) => {
+    if (session.exp <= now) store.sessions.delete(sid);
+  });
+}
 
 function getSecret(): string {
   const secret = process.env.AUTH_SECRET?.trim();
@@ -124,6 +173,7 @@ export function authenticate(username: string, password: string): SessionUser | 
   }
 
   for (const viewer of parseViewerUsers()) {
+    if (store.blocked.has(viewer.username)) continue;
     if (safeTextEquals(username, viewer.username) && verifyPassword(password, viewer.password)) {
       return { username: viewer.username, role: viewer.role };
     }
@@ -133,13 +183,28 @@ export function authenticate(username: string, password: string): SessionUser | 
 }
 
 export function signSession(user: SessionUser): string {
+  const now = nowSeconds();
+  const exp = now + SESSION_MAX_AGE_SECONDS;
+  const sid = randomUUID();
   const payload: Session = {
     username: user.username,
     role: user.role,
-    exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SECONDS,
+    sid,
+    exp,
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const signature = createHmac("sha256", getSecret()).update(encoded).digest("base64url");
+
+  pruneExpiredSessions();
+  store.sessions.set(sid, {
+    sid,
+    username: user.username,
+    role: user.role,
+    exp,
+    loginAt: now,
+    lastSeen: now,
+  });
+
   return `${encoded}.${signature}`;
 }
 
@@ -162,19 +227,34 @@ export function verifySessionToken(token: string): Session | null {
     const payload: unknown = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
     if (!payload || typeof payload !== "object") return null;
 
-    const { username, role, exp } = payload as Record<string, unknown>;
+    const { username, role, sid, exp } = payload as Record<string, unknown>;
     if (
       typeof username !== "string" ||
       !username ||
       (role !== "master" && role !== "viewer") ||
+      typeof sid !== "string" ||
+      !sid ||
       typeof exp !== "number" ||
       !Number.isFinite(exp) ||
-      exp <= Math.floor(Date.now() / 1000)
+      exp <= nowSeconds()
     ) {
       return null;
     }
 
-    return { username, role, exp };
+    pruneExpiredSessions();
+    const active = store.sessions.get(sid);
+    if (
+      !active ||
+      active.username !== username ||
+      active.role !== role ||
+      active.exp !== exp ||
+      (role === "viewer" && store.blocked.has(username))
+    ) {
+      return null;
+    }
+
+    active.lastSeen = nowSeconds();
+    return { username, role, sid, exp };
   } catch {
     return null;
   }
@@ -200,6 +280,12 @@ export async function setSessionCookie(user: SessionUser): Promise<void> {
 }
 
 export async function clearSessionCookie(): Promise<void> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (token) {
+    const payload = verifySessionToken(token);
+    if (payload) store.sessions.delete(payload.sid);
+  }
+
   const cookieStore = await cookies();
   cookieStore.set({
     name: SESSION_COOKIE,
@@ -214,4 +300,52 @@ export async function clearSessionCookie(): Promise<void> {
 
 export function publicSessionUser(session: Session): SessionUser {
   return { username: session.username, role: session.role };
+}
+
+/** Usuários viewers configurados, com situação de sessão e bloqueio (sem expor senhas). */
+export function listViewerUsers(): AdminViewer[] {
+  pruneExpiredSessions();
+
+  return parseViewerUsers().map((viewer) => {
+    const sessions = Array.from(store.sessions.values())
+      .filter((session) => session.role === "viewer" && session.username === viewer.username)
+      .map((session) => ({
+        loginAt: session.loginAt,
+        lastSeen: session.lastSeen,
+        exp: session.exp,
+      }))
+      .sort((a, b) => b.loginAt - a.loginAt);
+
+    return {
+      username: viewer.username,
+      blocked: store.blocked.has(viewer.username),
+      active: sessions.length > 0,
+      sessions,
+    };
+  });
+}
+
+export function setViewerBlocked(username: string, blocked: boolean): boolean {
+  const normalized = username.trim();
+  const exists = parseViewerUsers().some((viewer) => viewer.username === normalized);
+  if (!exists) return false;
+
+  if (blocked) {
+    store.blocked.add(normalized);
+    forceLogoutViewer(normalized);
+  } else {
+    store.blocked.delete(normalized);
+  }
+  return true;
+}
+
+export function forceLogoutViewer(username: string): number {
+  let removed = 0;
+  store.sessions.forEach((session, sid) => {
+    if (session.role === "viewer" && session.username === username.trim()) {
+      store.sessions.delete(sid);
+      removed += 1;
+    }
+  });
+  return removed;
 }

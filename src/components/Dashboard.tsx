@@ -13,6 +13,7 @@ import DeliveryGapCard from "@/components/DeliveryGapCard";
 import ChartsSection from "@/components/ChartsSection";
 import Rankings from "@/components/Rankings";
 import TripsTable from "@/components/TripsTable";
+import ExportButtons from "@/components/ExportButtons";
 import { applyFilters, defaultFilters, EMPTY_FILTERS, getDateBounds, uniqueSorted } from "@/lib/analytics";
 import {
   computeKpis,
@@ -37,6 +38,7 @@ export default function Dashboard({ user }: { user: AuthUser }) {
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(() => defaultFilters());
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const reportRef = useRef<HTMLDivElement>(null);
   const autoSyncedRef = useRef(false);
   const hadStoredDatasetRef = useRef(false);
 
@@ -55,6 +57,19 @@ export default function Dashboard({ user }: { user: AuthUser }) {
     } finally {
       setHydrated(true);
     }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await fetch("/api/auth/session", { cache: "no-store" });
+        const data = (await response.json()) as { authenticated?: boolean };
+        if (data.authenticated === false) window.location.reload();
+      } catch {
+        // Falha temporária de rede não encerra a sessão local.
+      }
+    }, 15_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -252,7 +267,13 @@ export default function Dashboard({ user }: { user: AuthUser }) {
                 Planilha <span className="font-medium text-slate-700">{dataset.fileName}</span> carregada em{" "}
                 {formatDateTimeBR(dataset.loadedAt)} · {allTrips.length.toLocaleString("pt-BR")} registros
               </p>
-              <p className="text-[11px] text-slate-400">Persistência automática neste navegador</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <ExportButtons
+                  targetRef={reportRef}
+                  baseName={`${dataset.fileName.replace(/\.[^.]+$/, "")}-relatorio-${new Date().toISOString().slice(0, 10)}`}
+                />
+                <p className="text-[11px] text-slate-400">Persistência automática neste navegador</p>
+              </div>
             </div>
 
             <FilterBar
@@ -267,23 +288,38 @@ export default function Dashboard({ user }: { user: AuthUser }) {
               onClear={() => setFilters(EMPTY_FILTERS)}
             />
 
-            <KpiCards
-              kpis={kpis}
-              occurrenceTop={occurrenceTop}
-              materialCounts={materialCounts}
-              locationPercentages={locationPercentages}
-              shiftTotals={shiftTotals}
-            />
+            <div ref={reportRef} className="space-y-4 rounded-2xl bg-white p-4">
+              <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="text-base font-semibold tracking-tight text-slate-900">Relatório de Entregas</h2>
+                  <p className="text-xs text-slate-500">
+                    {dataset.fileName} · {formatDateTimeBR(dataset.loadedAt)} ·{" "}
+                    {filteredTrips.length.toLocaleString("pt-BR")} viagens filtradas
+                  </p>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Gerado em {formatDateTimeBR(new Date().toISOString())}
+                </p>
+              </div>
 
-            <MaterialTimeCard trips={filteredTrips} />
+              <KpiCards
+                kpis={kpis}
+                occurrenceTop={occurrenceTop}
+                materialCounts={materialCounts}
+                locationPercentages={locationPercentages}
+                shiftTotals={shiftTotals}
+              />
 
-            <FirstTripCard trips={activeTrips} />
+              <MaterialTimeCard trips={filteredTrips} />
 
-            <DeliveryGapCard trips={filteredTrips} />
+              <FirstTripCard trips={activeTrips} />
 
-            <ChartsSection trips={filteredTrips} />
+              <DeliveryGapCard trips={filteredTrips} />
 
-            <Rankings trips={filteredTrips} />
+              <ChartsSection trips={filteredTrips} />
+
+              <Rankings trips={filteredTrips} />
+            </div>
 
             <TripsTable trips={filteredTrips} />
           </>

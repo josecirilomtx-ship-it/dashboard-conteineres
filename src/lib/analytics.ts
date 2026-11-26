@@ -1,5 +1,5 @@
 import type { FilterState, Kpis, Trip } from "@/lib/types";
-import { formatDateBR, todayKey } from "@/lib/format";
+import { formatDateBR, pad2, todayKey } from "@/lib/format";
 
 export const EMPTY_FILTERS: FilterState = {
   start: "",
@@ -49,6 +49,33 @@ export function uniqueSorted(values: string[]): string[] {
   return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean))).sort((a, b) =>
     a.localeCompare(b, "pt-BR", { numeric: true }),
   );
+}
+
+export function driverKeyOf(driver: { motorista: string; codMotorista: string }): string {
+  return driver.codMotorista.trim() || driver.motorista.trim() || "Não informado";
+}
+
+/** Média de horários (HH:mm), com média circular quando há valores próximos à meia-noite. */
+export function averageClockTime(values: string[]): string | null {
+  const minutesList = values
+    .map((value) => parseClockMinutes(value))
+    .filter((value): value is number => value !== null);
+  if (minutesList.length === 0) return null;
+
+  let sinSum = 0;
+  let cosSum = 0;
+  minutesList.forEach((minutes) => {
+    const angle = (minutes * 2 * Math.PI) / 1440;
+    sinSum += Math.sin(angle);
+    cosSum += Math.cos(angle);
+  });
+
+  const minutes =
+    Math.abs(sinSum) < 1e-9 && Math.abs(cosSum) < 1e-9
+      ? Math.round(minutesList.reduce((sum, value) => sum + value, 0) / minutesList.length) % 1440
+      : Math.round((((Math.atan2(sinSum, cosSum) * 1440) / (2 * Math.PI)) % 1440 + 1440) % 1440) % 1440;
+
+  return `${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`;
 }
 
 export function getDateBounds(trips: Trip[]): { min: string; max: string } {
@@ -183,7 +210,7 @@ export function firstTripsByDriver(trips: Trip[]): FirstTripRow[] {
       Math.round((deliveryTimestamp - shiftStartTimestamp) / 60_000),
     );
 
-    const driverKey = trip.codMotorista.trim() || trip.motorista.trim() || "Não informado";
+    const driverKey = driverKeyOf(trip);
     const key = `${driverKey}|${shiftGroup}|${window.shiftDate}`;
     const current = groups.get(key);
 
@@ -259,6 +286,7 @@ export type DeliveryGapRow = {
   letra: string;
   turno: string;
   averageGap: number | null;
+  totalGap: number;
   gaps: number;
   trips: number;
 };
@@ -293,7 +321,7 @@ function deliveryGaps(entries: WindowedTrip[]): number[] {
     const retornoMinutes = retorno < saida ? retorno + 1440 : retorno;
     const returnTimestamp = previous.tripTimestamp + (retornoMinutes - saida) * 60_000;
     const gap = (current.tripTimestamp - returnTimestamp) / 60_000;
-    if (gap >= 0 && gap < 720) gaps.push(gap);
+    if (gap > 0 && gap < 720) gaps.push(gap);
   }
 
   return gaps;
@@ -306,7 +334,7 @@ export function averageDeliveryGaps(trips: Trip[]): DeliveryGapRow[] {
     const entry = toWindowedTrip(trip);
     if (!entry || !trip.turno.trim()) return;
 
-    const driverKey = trip.codMotorista.trim() || trip.motorista.trim() || "Não informado";
+    const driverKey = driverKeyOf(trip);
     const key = `${driverKey}|${trip.turno.trim()}|${trip.letra.trim()}`;
     const group = groups.get(key) ?? {
       row: {
@@ -316,6 +344,7 @@ export function averageDeliveryGaps(trips: Trip[]): DeliveryGapRow[] {
         letra: trip.letra.trim(),
         turno: trip.turno.trim(),
         averageGap: null,
+        totalGap: 0,
         gaps: 0,
         trips: 0,
       },
@@ -330,9 +359,8 @@ export function averageDeliveryGaps(trips: Trip[]): DeliveryGapRow[] {
   const rows = Array.from(groups.values()).map(({ row, entries }) => {
     const gaps = deliveryGaps(entries);
     row.gaps = gaps.length;
-    row.averageGap = gaps.length
-      ? Math.round(gaps.reduce((sum, value) => sum + value, 0) / gaps.length)
-      : null;
+    row.totalGap = gaps.reduce((sum, value) => sum + value, 0);
+    row.averageGap = gaps.length ? Math.round(row.totalGap / gaps.length) : null;
     return row;
   });
 

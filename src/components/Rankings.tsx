@@ -67,7 +67,7 @@ function RankingPanel({
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="truncate text-[13px] font-medium text-slate-800" title={item.label}>
+                    <p className="break-words text-[13px] font-medium leading-tight text-slate-800" title={item.label}>
                       {item.label}
                     </p>
                     <span className="shrink-0 text-[13px] font-semibold tabular-nums text-slate-900">
@@ -98,7 +98,7 @@ function RankingPanel({
                     </div>
                   )}
                   <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-slate-500">
-                    <span className="truncate">
+                    <span className="break-words">
                       {formatPercent(item.share, 1)} das viagens
                       {item.extra ? ` · Cod. ${item.extra}` : ""}
                     </span>

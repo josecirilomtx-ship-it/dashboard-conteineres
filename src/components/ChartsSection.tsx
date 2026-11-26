@@ -31,6 +31,42 @@ const TOOLTIP_STYLE = {
   fontSize: 12,
 };
 
+function wrapLabel(value: string, maxChars = 12): string[] {
+  const words = value.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [""];
+
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length > maxChars && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) lines.push(current);
+
+  return lines.flatMap((line) =>
+    line.length > maxChars ? [line.slice(0, maxChars), line.slice(maxChars)] : [line],
+  );
+}
+
+function WrappedTick({ x = 0, y = 0, payload }: { x?: number; y?: number; payload?: { value?: string | number } }) {
+  const lines = wrapLabel(String(payload?.value ?? ""));
+
+  return (
+    <text x={x} y={y} dy={14} textAnchor="middle" fontSize={11} fill="#64748b">
+      {lines.map((line, index) => (
+        <tspan key={`${line}-${index}`} x={x} dy={index === 0 ? 0 : 14}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
 function ChartCard({
   title,
   subtitle,
@@ -65,7 +101,7 @@ function ChartCard({
 
 function EmptyChart() {
   return (
-    <div className="flex h-[280px] items-center justify-center text-sm text-slate-400">
+    <div className="flex h-[320px] items-center justify-center text-sm text-slate-400">
       Sem dados para os filtros selecionados
     </div>
   );
@@ -111,9 +147,9 @@ export default function ChartsSection({ trips }: Props) {
           {daily.data.length === 0 ? (
             <EmptyChart />
           ) : (
-            <div className="h-[280px] w-full">
+            <div className="h-[320px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={daily.data} margin={{ top: 12, right: 12, left: -16, bottom: 0 }}>
+                <ComposedChart data={daily.data} margin={{ top: 36, right: 18, left: 4, bottom: 20 }}>
                   <defs>
                     <linearGradient id="dailyBarGradient" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#6366f1" stopOpacity={0.95} />
@@ -125,7 +161,7 @@ export default function ChartsSection({ trips }: Props) {
                     dataKey="label"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 11, fill: "#64748b" }}
+                    tick={<WrappedTick />}
                     minTickGap={18}
                     interval="preserveStartEnd"
                   />
@@ -161,7 +197,7 @@ export default function ChartsSection({ trips }: Props) {
                           )}
                         </Bar>
                       ))}
-                      <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" />
+                      <Legend wrapperStyle={{ fontSize: 11, whiteSpace: "normal", lineHeight: "15px" }} iconType="circle" />
                     </>
                   ) : (
                     <Bar
@@ -205,15 +241,15 @@ export default function ChartsSection({ trips }: Props) {
         {turnos.length === 0 ? (
           <EmptyChart />
         ) : (
-          <div className="h-[280px] w-full">
+          <div className="h-[320px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={turnos} margin={{ top: 20, right: 8, left: -16, bottom: 0 }}>
+              <BarChart data={turnos} margin={{ top: 36, right: 18, left: 4, bottom: 16 }}>
                 <CartesianGrid stroke="#eef2f7" vertical={false} />
                 <XAxis
                   dataKey="name"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  tick={<WrappedTick />}
                 />
                 <YAxis
                   allowDecimals={false}
@@ -257,15 +293,15 @@ export default function ChartsSection({ trips }: Props) {
         {letras.data.length === 0 ? (
           <EmptyChart />
         ) : (
-          <div className="h-[280px] w-full">
+          <div className="h-[320px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={letras.data} margin={{ top: 20, right: 8, left: -16, bottom: 0 }}>
+              <BarChart data={letras.data} margin={{ top: 36, right: 18, left: 4, bottom: 16 }}>
                 <CartesianGrid stroke="#eef2f7" vertical={false} />
                 <XAxis
                   dataKey="letra"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  tick={<WrappedTick />}
                 />
                 <YAxis
                   allowDecimals={false}
@@ -290,7 +326,7 @@ export default function ChartsSection({ trips }: Props) {
                         maxBarSize={54}
                       />
                     ))}
-                    <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" />
+                    <Legend wrapperStyle={{ fontSize: 11, whiteSpace: "normal", lineHeight: "15px" }} iconType="circle" />
                   </>
                 ) : (
                   <Bar dataKey="total" name="Viagens" fill="#0ea5e9" radius={[6, 6, 0, 0]} maxBarSize={54}>
