@@ -38,10 +38,25 @@ function requiredEnv(name: string): string {
   return value;
 }
 
+function normalizePrivateKey(value: string): string {
+  const trimmed = value.trim();
+  const unquoted =
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+      ? trimmed.slice(1, -1).trim()
+      : trimmed;
+
+  return unquoted
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\n")
+    .replace(/\r\n?/g, "\n");
+}
+
 export async function GET() {
   try {
     const clientEmail = requiredEnv("GOOGLE_CLIENT_EMAIL");
-    const privateKey = requiredEnv("GOOGLE_PRIVATE_KEY").replace(/\\n/g, "\n");
+    const privateKey = normalizePrivateKey(requiredEnv("GOOGLE_PRIVATE_KEY"));
 
     const auth = new google.auth.GoogleAuth({
       credentials: {
