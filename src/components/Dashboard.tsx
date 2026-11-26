@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import Header from "@/components/Header";
 import UploadScreen from "@/components/UploadScreen";
@@ -22,12 +23,13 @@ import {
 } from "@/lib/analytics";
 import { formatDateTimeBR } from "@/lib/format";
 import { parseWorkbook } from "@/lib/spreadsheet";
-import type { Dataset, FilterState } from "@/lib/types";
+import type { AuthUser, Dataset, FilterState } from "@/lib/types";
 
 const STORAGE_KEY = "dashboard-entregas:dataset:v1";
 const DRIVE_API_URL = "/api/entregas";
 
-export default function Dashboard() {
+export default function Dashboard({ user }: { user: AuthUser }) {
+  const router = useRouter();
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -101,39 +103,45 @@ export default function Dashboard() {
     }
   }, []);
 
-  const syncDrive = useCallback(async () => {
-    setError(null);
-    setLoading(true);
-    setLoadingMessage("Sincronizando Google Drive...");
-    try {
-      const response = await fetch(DRIVE_API_URL, { cache: "no-store" });
-      const payload = (await response.json().catch(() => null)) as
-        | (Dataset & { error?: string })
-        | { error?: string }
-        | null;
+  const syncDrive = useCallback(
+    async (force = false) => {
+      setError(null);
+      setLoading(true);
+      setLoadingMessage("Sincronizando Google Drive...");
+      try {
+        const response = await fetch(DRIVE_API_URL, {
+          method: force ? "POST" : "GET",
+          cache: "no-store",
+        });
+        const payload = (await response.json().catch(() => null)) as
+          | (Dataset & { error?: string })
+          | { error?: string }
+          | null;
 
-      if (!response.ok) {
-        throw new Error(
-          payload?.error || `Não foi possível sincronizar com o Google Drive (HTTP ${response.status}).`,
+        if (!response.ok) {
+          throw new Error(
+            payload?.error || `Não foi possível sincronizar com o Google Drive (HTTP ${response.status}).`,
+          );
+        }
+
+        if (!payload || !("sheets" in payload) || typeof payload.sheets !== "object") {
+          throw new Error("O servidor retornou um payload inválido para os dados do Google Drive.");
+        }
+
+        setDataset(payload);
+        setFilters(defaultFilters());
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Não foi possível sincronizar com o Google Drive.",
         );
+      } finally {
+        setLoading(false);
       }
-
-      if (!payload || !("sheets" in payload) || typeof payload.sheets !== "object") {
-        throw new Error("O servidor retornou um payload inválido para os dados do Google Drive.");
-      }
-
-      setDataset(payload);
-      setFilters(defaultFilters());
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Não foi possível sincronizar com o Google Drive.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!hydrated || autoSyncedRef.current || hadStoredDatasetRef.current) return;
@@ -146,6 +154,19 @@ export default function Dashboard() {
     setFilters(defaultFilters());
     setError(null);
   }, []);
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Ignora falhas de armazenamento local ao encerrar a sessão.
+      }
+      router.refresh();
+    }
+  }, [router]);
 
   const handleSheetChange = useCallback((sheet: string) => {
     setDataset((current) => (current ? { ...current, activeSheet: sheet } : current));
@@ -190,14 +211,16 @@ export default function Dashboard() {
       />
 
       <Header
+        user={user}
         fileName={dataset?.fileName}
         totalRows={allTrips.length}
         sheetCount={dataset ? Object.keys(dataset.sheets).length : 0}
         loading={loading}
         lastUpdated={dataset?.loadedAt}
         onNewFile={openPicker}
-        onSyncDrive={() => void syncDrive()}
+        onSyncDrive={() => void syncDrive(true)}
         onReset={handleReset}
+        onLogout={() => void handleLogout()}
       />
 
       <main className="mx-auto max-w-[1600px] space-y-4 px-4 py-5 sm:px-6 lg:px-8">
@@ -210,7 +233,7 @@ export default function Dashboard() {
           <UploadScreen
             onFile={(file) => void handleFile(file)}
             openPicker={openPicker}
-            onSyncDrive={() => void syncDrive()}
+            onSyncDrive={() => void syncDrive(true)}
             loading={loading}
             loadingMessage={loadingMessage}
             error={error}

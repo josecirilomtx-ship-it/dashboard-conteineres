@@ -1,9 +1,11 @@
 "use client";
 
-import { CloudDownload, Container, FileSpreadsheet, FileUp, Loader2, RotateCcw } from "lucide-react";
+import { CloudDownload, Container, FileSpreadsheet, FileUp, Loader2, LogOut, RotateCcw } from "lucide-react";
+import type { AuthUser } from "@/lib/types";
 import { formatDateTimeBR, formatNumber } from "@/lib/format";
 
 type Props = {
+  user: AuthUser;
   fileName?: string;
   totalRows: number;
   sheetCount: number;
@@ -12,9 +14,11 @@ type Props = {
   onNewFile: () => void;
   onSyncDrive: () => void;
   onReset: () => void;
+  onLogout: () => void;
 };
 
 export default function Header({
+  user,
   fileName,
   totalRows,
   sheetCount,
@@ -23,7 +27,10 @@ export default function Header({
   onNewFile,
   onSyncDrive,
   onReset,
+  onLogout,
 }: Props) {
+  const initials = user.username.slice(0, 2).toLocaleUpperCase("pt-BR");
+
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -85,6 +92,37 @@ export default function Header({
               <RotateCcw size={16} />
             </button>
           )}
+
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[10px] font-semibold text-indigo-700">
+              {initials}
+            </span>
+            <div className="min-w-0">
+              <p className="max-w-[150px] truncate text-xs font-medium text-slate-700">{user.username}</p>
+              <p className="text-[10px] text-slate-500">
+                <span
+                  className={
+                    user.role === "master"
+                      ? "font-semibold text-indigo-600"
+                      : "font-semibold text-sky-600"
+                  }
+                >
+                  {user.role}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn-soft px-2.5"
+            onClick={onLogout}
+            title="Sair"
+            aria-label="Sair"
+          >
+            <LogOut size={16} />
+            <span className="hidden sm:inline">Sair</span>
+          </button>
         </div>
       </div>
     </header>

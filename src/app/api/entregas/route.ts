@@ -1,4 +1,5 @@
 import { google } from "googleapis";
+import { getSession } from "@/lib/auth";
 import { parseWorkbook } from "@/lib/spreadsheet";
 
 export const runtime = "nodejs";
@@ -53,7 +54,7 @@ function normalizePrivateKey(value: string): string {
     .replace(/\r\n?/g, "\n");
 }
 
-export async function GET() {
+async function loadDriveDataset(): Promise<Response> {
   try {
     const clientEmail = requiredEnv("GOOGLE_CLIENT_EMAIL");
     const privateKey = normalizePrivateKey(requiredEnv("GOOGLE_PRIVATE_KEY"));
@@ -127,4 +128,21 @@ export async function GET() {
     const message = cause instanceof Error ? cause.message : "Erro desconhecido ao acessar o Google Drive.";
     return jsonError(message, 500);
   }
+}
+
+export async function GET() {
+  const session = await getSession();
+  if (!session) {
+    return jsonError("Não autenticado", 401);
+  }
+  return loadDriveDataset();
+}
+
+export async function POST() {
+  const session = await getSession();
+  if (!session) {
+    return jsonError("Não autenticado", 401);
+  }
+  // Usuários autenticados (master e viewer) podem forçar a sincronização.
+  return loadDriveDataset();
 }

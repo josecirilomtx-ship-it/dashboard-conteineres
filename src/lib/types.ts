@@ -1,3 +1,10 @@
+export type AuthRole = "master" | "viewer";
+
+export type AuthUser = {
+  username: string;
+  role: AuthRole;
+};
+
 export type Trip = {
   id: string;
   sheet: string;
