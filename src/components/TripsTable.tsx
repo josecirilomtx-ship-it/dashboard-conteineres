@@ -23,14 +23,14 @@ type SortKey =
   | "cntr"
   | "cavalo"
   | "carreta"
+  | "material"
   | "local"
   | "status"
   | "saida"
   | "retorno"
   | "tempoMedioMin"
   | "tempoPrevistoMin"
-  | "ocorrencia"
-  | "viagem";
+  | "ocorrencia";
 
 type Column = {
   key: SortKey;
@@ -46,6 +46,7 @@ const COLUMNS: Column[] = [
   { key: "cntr", label: "Nº Cntr", render: (trip) => trip.cntr || "—" },
   { key: "cavalo", label: "Cavalo", render: (trip) => trip.cavalo || "—" },
   { key: "carreta", label: "Carreta", render: (trip) => trip.carreta || "—" },
+  { key: "material", label: "Material", render: (trip) => trip.material || "—" },
   { key: "local", label: "Local", render: (trip) => trip.local || "—" },
   {
     key: "status",
@@ -88,7 +89,6 @@ const COLUMNS: Column[] = [
         <span className="text-slate-300">—</span>
       ),
   },
-  { key: "viagem", label: "Viagem", render: (trip) => trip.viagem || "—" },
 ];
 
 const NUMERIC_KEYS: SortKey[] = ["tempoMedioMin", "tempoPrevistoMin"];

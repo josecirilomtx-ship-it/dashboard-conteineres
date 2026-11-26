@@ -10,6 +10,7 @@ type Props = {
   occurrenceTop: CountPoint[];
   materialCounts: MaterialCount[];
   locationPercentages: CountPoint[];
+  shiftTotals: CountPoint[];
 };
 
 type Tone = "indigo" | "sky" | "violet" | "emerald" | "amber" | "rose";
@@ -72,6 +73,7 @@ export default function KpiCards({
   occurrenceTop,
   materialCounts,
   locationPercentages,
+  shiftTotals,
 }: Props) {
   const complianceTone: Tone =
     kpis.compliancePct === null || kpis.compliancePct >= 95
@@ -151,6 +153,14 @@ export default function KpiCards({
                 badgeClass="bg-sky-50 text-sky-600"
                 ordered={false}
                 total={kpis.containers}
+              />
+            )}
+            {label === "Média Diária de Viagens" && (
+              <MiniList
+                title="Entregas por turno"
+                items={shiftTotals.map((item) => ({ label: item.name, value: item.value }))}
+                badgeClass="bg-violet-50 text-violet-600"
+                ordered={false}
               />
             )}
             {label === "Ocorrências" && (

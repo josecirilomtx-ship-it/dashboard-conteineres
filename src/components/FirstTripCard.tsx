@@ -58,9 +58,10 @@ export default function FirstTripCard({ trips }: Props) {
             <Clock3 size={16} />
           </span>
           <div>
-            <h2 className="panel-title">Primeira Viagem por Motorista</h2>
+            <h2 className="panel-title">Primeira e Última Viagem por Motorista</h2>
             <p className="panel-subtitle">
-              1ª entrega após o início do turno · janela 06h–18h (06X12 + 12X18) ou 18h–06h do dia seguinte (18X00 + 00X06)
+              1ª saída após o início do turno e última entrega até 18h (06X12 + 12X18) ou antes das
+              06h do dia seguinte (18X00 + 00X06)
             </p>
           </div>
         </div>
@@ -76,7 +77,7 @@ export default function FirstTripCard({ trips }: Props) {
             className="field h-8 text-xs"
             value={effectiveDate}
             onChange={(event) => setDate(event.target.value)}
-            aria-label="Data da primeira viagem"
+            aria-label="Data das viagens"
           >
             <option value="">Todas as datas</option>
             {dates
@@ -95,7 +96,7 @@ export default function FirstTripCard({ trips }: Props) {
             className="field h-8 text-xs"
             value={effectiveShift}
             onChange={(event) => setShift(event.target.value)}
-            aria-label="Turno da primeira viagem"
+            aria-label="Turno das viagens"
           >
             <option value="">Todos os turnos</option>
             {shiftOptions.map((option) => (
@@ -111,7 +112,7 @@ export default function FirstTripCard({ trips }: Props) {
             className="field h-8 text-xs"
             value={effectiveLetra}
             onChange={(event) => setLetra(event.target.value)}
-            aria-label="Letra da primeira viagem"
+            aria-label="Letra das viagens"
           >
             <option value="">Todas as letras</option>
             {letras.map((item) => (
@@ -126,7 +127,7 @@ export default function FirstTripCard({ trips }: Props) {
       {rows.length === 0 ? (
         <div className="flex h-40 flex-col items-center justify-center gap-2 text-slate-400">
           <Filter size={20} />
-          <p className="text-xs">Nenhuma primeira viagem para os filtros selecionados.</p>
+          <p className="text-xs">Nenhuma viagem para os filtros selecionados.</p>
         </div>
       ) : (
         <div className="max-h-[420px] overflow-auto">
@@ -138,6 +139,7 @@ export default function FirstTripCard({ trips }: Props) {
                 <th className="px-3 py-2.5 font-semibold">Turno</th>
                 <th className="px-3 py-2.5 font-semibold">Data</th>
                 <th className="px-3 py-2.5 font-semibold">1ª saída</th>
+                <th className="px-3 py-2.5 font-semibold">Última entrega</th>
                 <th className="px-3 py-2.5 font-semibold">Cavalo</th>
                 <th className="px-5 py-2.5 text-right font-semibold">Viagens</th>
               </tr>
@@ -181,6 +183,18 @@ export default function FirstTripCard({ trips }: Props) {
                     <p className="mt-0.5 text-[10px] text-slate-400">
                       {row.tripDate !== row.shiftDate ? `${formatDateBR(row.tripDate)} · ` : ""}
                       {row.minutesFromStart} min após início
+                    </p>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-violet-700">
+                      <Clock3 size={12} />
+                      {row.deliveryTime || "—"}
+                    </span>
+                    <p className="mt-0.5 text-[10px] text-slate-400">
+                      {row.deliveryDate !== row.shiftDate
+                        ? `${formatDateBR(row.deliveryDate)} · `
+                        : ""}
+                      {row.deliveryMinutesFromStart} min após início
                     </p>
                   </td>
                   <td className="px-3 py-2.5 text-slate-600">

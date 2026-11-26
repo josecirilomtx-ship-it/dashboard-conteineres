@@ -12,8 +12,14 @@ import DeliveryGapCard from "@/components/DeliveryGapCard";
 import ChartsSection from "@/components/ChartsSection";
 import Rankings from "@/components/Rankings";
 import TripsTable from "@/components/TripsTable";
-import { applyFilters, EMPTY_FILTERS, getDateBounds, uniqueSorted } from "@/lib/analytics";
-import { computeKpis, containersByMaterial, locationShares, topOccurrences } from "@/lib/analytics";
+import { applyFilters, defaultFilters, EMPTY_FILTERS, getDateBounds, uniqueSorted } from "@/lib/analytics";
+import {
+  computeKpis,
+  containersByMaterial,
+  deliveriesByShift,
+  locationShares,
+  topOccurrences,
+} from "@/lib/analytics";
 import { formatDateTimeBR } from "@/lib/format";
 import { parseWorkbook } from "@/lib/spreadsheet";
 import type { Dataset, FilterState } from "@/lib/types";
@@ -27,7 +33,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("Lendo planilha...");
   const [error, setError] = useState<string | null>(null);
-  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<FilterState>(() => defaultFilters());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const autoSyncedRef = useRef(false);
   const hadStoredDatasetRef = useRef(false);
@@ -82,7 +88,7 @@ export default function Dashboard() {
       const buffer = await file.arrayBuffer();
       const parsed = await parseWorkbook(buffer, file.name);
       setDataset(parsed);
-      setFilters(EMPTY_FILTERS);
+      setFilters(defaultFilters());
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -117,7 +123,7 @@ export default function Dashboard() {
       }
 
       setDataset(payload);
-      setFilters(EMPTY_FILTERS);
+      setFilters(defaultFilters());
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -137,7 +143,7 @@ export default function Dashboard() {
 
   const handleReset = useCallback(() => {
     setDataset(null);
-    setFilters(EMPTY_FILTERS);
+    setFilters(defaultFilters());
     setError(null);
   }, []);
 
@@ -155,6 +161,7 @@ export default function Dashboard() {
   const filteredTrips = useMemo(() => applyFilters(activeTrips, filters), [activeTrips, filters]);
   const kpis = useMemo(() => computeKpis(filteredTrips), [filteredTrips]);
   const occurrenceTop = useMemo(() => topOccurrences(filteredTrips), [filteredTrips]);
+  const shiftTotals = useMemo(() => deliveriesByShift(filteredTrips), [filteredTrips]);
   const materialCounts = useMemo(() => containersByMaterial(filteredTrips), [filteredTrips]);
   const locationPercentages = useMemo(() => locationShares(filteredTrips), [filteredTrips]);
   const bounds = useMemo(() => getDateBounds(activeTrips), [activeTrips]);
@@ -242,6 +249,7 @@ export default function Dashboard() {
               occurrenceTop={occurrenceTop}
               materialCounts={materialCounts}
               locationPercentages={locationPercentages}
+              shiftTotals={shiftTotals}
             />
 
             <MaterialTimeCard trips={filteredTrips} />

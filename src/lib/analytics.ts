@@ -1,5 +1,5 @@
 import type { FilterState, Kpis, Trip } from "@/lib/types";
-import { formatDateBR } from "@/lib/format";
+import { formatDateBR, todayKey } from "@/lib/format";
 
 export const EMPTY_FILTERS: FilterState = {
   start: "",
@@ -10,6 +10,11 @@ export const EMPTY_FILTERS: FilterState = {
   local: "",
   search: "",
 };
+
+export function defaultFilters(date = new Date()): FilterState {
+  const day = todayKey(date);
+  return { ...EMPTY_FILTERS, start: day, end: day };
+}
 
 export function applyFilters(trips: Trip[], filters: FilterState): Trip[] {
   const term = filters.search.trim().toLocaleLowerCase("pt-BR");
@@ -134,6 +139,10 @@ export type FirstTripRow = {
   clockMinutes: number;
   minutesFromStart: number;
   tripTimestamp: number;
+  deliveryTime: string;
+  deliveryDate: string;
+  deliveryMinutesFromStart: number;
+  deliveryTimestamp: number;
   cavalo: string;
   viagem: string;
   trips: number;
@@ -149,6 +158,30 @@ export function firstTripsByDriver(trips: Trip[]): FirstTripRow[] {
 
     const window = shiftWindowOf(shiftGroup, trip.dataKey, clockMinutes);
     if (!window) return;
+
+    const retornoMinutes = parseClockMinutes(trip.retorno);
+    const deliveryClock = retornoMinutes ?? clockMinutes;
+    const adjustedDeliveryClock = deliveryClock < clockMinutes ? deliveryClock + 1440 : deliveryClock;
+    const deliveryTimestampRaw =
+      Date.parse(`${trip.dataKey}T00:00:00Z`) + adjustedDeliveryClock * 60_000;
+    const shiftStartTimestamp =
+      Date.parse(`${window.shiftDate}T00:00:00Z`) +
+      (shiftGroup === "06h" ? 6 * 60 : 18 * 60) * 60_000;
+    const boundaryTimestamp =
+      Date.parse(`${window.windowEndDate}T00:00:00Z`) +
+      (shiftGroup === "06h" ? 18 * 60 : 6 * 60) * 60_000;
+    const withinWindow =
+      Number.isFinite(deliveryTimestampRaw) && deliveryTimestampRaw <= boundaryTimestamp;
+    const deliveryTimestamp = withinWindow ? deliveryTimestampRaw : window.tripTimestamp;
+    const deliveryTime = withinWindow
+      ? retornoMinutes !== null
+        ? trip.retorno
+        : trip.saida
+      : trip.saida;
+    const deliveryMinutesFromStart = Math.max(
+      0,
+      Math.round((deliveryTimestamp - shiftStartTimestamp) / 60_000),
+    );
 
     const driverKey = trip.codMotorista.trim() || trip.motorista.trim() || "Não informado";
     const key = `${driverKey}|${shiftGroup}|${window.shiftDate}`;
@@ -169,6 +202,10 @@ export function firstTripsByDriver(trips: Trip[]): FirstTripRow[] {
         clockMinutes,
         minutesFromStart: window.minutesFromStart,
         tripTimestamp: window.tripTimestamp,
+        deliveryTime,
+        deliveryDate: trip.dataKey,
+        deliveryMinutesFromStart,
+        deliveryTimestamp,
         cavalo: trip.cavalo.trim(),
         viagem: trip.viagem.trim(),
         trips: 1,
@@ -177,6 +214,7 @@ export function firstTripsByDriver(trips: Trip[]): FirstTripRow[] {
     }
 
     current.trips += 1;
+
     if (window.tripTimestamp < current.tripTimestamp) {
       current.tripDate = trip.dataKey;
       current.time = trip.saida;
@@ -187,6 +225,13 @@ export function firstTripsByDriver(trips: Trip[]): FirstTripRow[] {
       current.letra = trip.letra.trim();
       current.cavalo = trip.cavalo.trim();
       current.viagem = trip.viagem.trim();
+    }
+
+    if (deliveryTimestamp > current.deliveryTimestamp) {
+      current.deliveryTime = deliveryTime;
+      current.deliveryDate = trip.dataKey;
+      current.deliveryMinutesFromStart = deliveryMinutesFromStart;
+      current.deliveryTimestamp = deliveryTimestamp;
     }
   });
 
@@ -362,6 +407,21 @@ export function countBy(trips: Trip[], key: keyof Trip, order?: string[]): Count
   return Array.from(counts, ([name, value]) => ({ name, value })).sort(
     (a, b) => rank(a.name) - rank(b.name) || b.value - a.value || a.name.localeCompare(b.name, "pt-BR"),
   );
+}
+
+const DELIVERY_SHIFT_ORDER = ["00x06", "06x12", "12x18", "18x00"] as const;
+
+export function deliveriesByShift(trips: Trip[]): CountPoint[] {
+  const counts = new Map<string, number>();
+
+  trips.forEach((trip) => {
+    const digits = trip.turno.replace(/\D/g, "");
+    const shift = DELIVERY_SHIFT_ORDER.find((item) => item.replace(/\D/g, "") === digits);
+    if (!shift) return;
+    counts.set(shift, (counts.get(shift) ?? 0) + 1);
+  });
+
+  return DELIVERY_SHIFT_ORDER.map((name) => ({ name, value: counts.get(name) ?? 0 }));
 }
 
 export function topOccurrences(trips: Trip[], limit = 5): CountPoint[] {
