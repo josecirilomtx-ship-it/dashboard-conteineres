@@ -1,18 +1,41 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { AlertCircle, Container, Loader2, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
 
 export default function LoginScreen() {
-  const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+
+  // No carregamento inicial, confirma a sessão sem cache. Se o cookie já existir
+  // (ex.: login anterior), força uma navegação completa para o dashboard.
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const response = await fetch("/api/auth/session", { cache: "no-store" });
+        const payload = (await response.json().catch(() => null)) as
+          | { authenticated?: boolean }
+          | null;
+        if (active && response.ok && payload?.authenticated) {
+          window.location.replace("/");
+        }
+      } catch {
+        // Falha temporária de rede: permanece no formulário de login.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading || authenticated) return;
+
     setError(null);
     setLoading(true);
 
@@ -20,6 +43,7 @@ export default function LoginScreen() {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        cache: "no-store",
         body: JSON.stringify({ username, password }),
       });
       const payload = (await response.json().catch(() => null)) as
@@ -27,13 +51,30 @@ export default function LoginScreen() {
         | null;
 
       if (!response.ok || !payload?.authenticated) {
-        setError(payload?.error || "Não foi possível entrar. Tente novamente.");
+        const detail = typeof payload?.error === "string" ? payload.error.trim() : "";
+        const status = response.status;
+
+        if (detail) {
+          setError(status ? `${detail} (HTTP ${status})` : detail);
+        } else if (status === 401) {
+          setError("Usuário ou senha inválidos (HTTP 401).");
+        } else if (status >= 500) {
+          setError(`Erro interno no servidor (HTTP ${status}). Tente novamente em instantes.`);
+        } else if (status) {
+          setError(`Não foi possível entrar (HTTP ${status}). Tente novamente.`);
+        } else {
+          setError("Não foi possível contatar o servidor. Verifique a conexão e tente novamente.");
+        }
         return;
       }
 
-      router.refresh();
+      // Atualiza o estado imediatamente e faz uma navegação completa: isso
+      // garante que o cookie recém-criado seja enviado na próxima requisição,
+      // sem depender do cache do router do App Router.
+      setAuthenticated(true);
+      window.location.replace("/");
     } catch {
-      setError("Não foi possível contatar o servidor. Tente novamente.");
+      setError("Não foi possível contatar o servidor. Verifique a conexão e tente novamente.");
     } finally {
       setLoading(false);
     }
@@ -70,7 +111,7 @@ export default function LoginScreen() {
                 placeholder="Seu usuário"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
-                disabled={loading}
+                disabled={loading || authenticated}
                 required
               />
             </span>
@@ -91,7 +132,7 @@ export default function LoginScreen() {
                 placeholder="Sua senha"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                disabled={loading}
+                disabled={loading || authenticated}
                 required
               />
             </span>
@@ -104,9 +145,9 @@ export default function LoginScreen() {
             </div>
           )}
 
-          <button type="submit" className="btn-primary w-full py-2.5" disabled={loading}>
-            {loading ? <Loader2 className="animate-spin" size={16} /> : <ShieldCheck size={16} />}
-            {loading ? "Entrando..." : "Entrar"}
+          <button type="submit" className="btn-primary w-full py-2.5" disabled={loading || authenticated}>
+            {loading || authenticated ? <Loader2 className="animate-spin" size={16} /> : <ShieldCheck size={16} />}
+            {loading ? "Entrando..." : authenticated ? "Redirecionando..." : "Entrar"}
           </button>
         </form>
 
