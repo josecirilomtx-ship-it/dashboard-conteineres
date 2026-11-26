@@ -157,8 +157,8 @@ export default function FilterBar({
       </div>
 
       <div className="space-y-4 p-5">
-        <div className="grid gap-3 xl:grid-cols-12">
-          <div className="xl:col-span-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap">
+          <div className="w-full sm:col-span-2 lg:w-[22rem] lg:max-w-full">
             <span className="field-label">Período de data</span>
             <div className="grid grid-cols-2 gap-2">
               <label className="relative block">
@@ -229,22 +229,22 @@ export default function FilterBar({
             </div>
           </div>
 
-          <div className="xl:col-span-2">
+          <div className="w-full lg:w-[9rem]">
             <SelectField label="Turno" value={filters.turno} options={options.turnos} onChange={(value) => set("turno", value)} />
           </div>
-          <div className="xl:col-span-2">
+          <div className="w-full lg:w-[9rem]">
             <SelectField label="Letra" value={filters.letra} options={options.letras} onChange={(value) => set("letra", value)} />
           </div>
-          <div className="xl:col-span-2">
+          <div className="w-full lg:w-[9rem]">
             <SelectField label="Status" value={filters.status} options={options.statuses} onChange={(value) => set("status", value)} />
           </div>
-          <div className="xl:col-span-2">
+          <div className="w-full lg:w-[9rem]">
             <SelectField label="Local" value={filters.local} options={options.locais} onChange={(value) => set("local", value)} />
           </div>
         </div>
 
-        <div className="grid gap-3 xl:grid-cols-12">
-          <div className="xl:col-span-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap">
+          <div className="w-full sm:col-span-2 lg:w-[16rem] lg:max-w-full">
             <label className="block">
               <span className="field-label">Aba da planilha</span>
               <span className="relative block">
@@ -266,7 +266,7 @@ export default function FilterBar({
             </label>
           </div>
 
-          <div className="xl:col-span-6">
+          <div className="w-full lg:min-w-[16rem] lg:flex-1">
             <label className="block">
               <span className="field-label">Busca rápida</span>
               <span className="relative block">
@@ -282,7 +282,7 @@ export default function FilterBar({
             </label>
           </div>
 
-          <div className="flex items-end xl:col-span-3">
+          <div className="flex w-full items-end lg:w-[12rem]">
             <div className="flex h-10 w-full items-center justify-between rounded-xl bg-slate-50 px-3 text-xs text-slate-500">
               <span>Viagens filtradas</span>
               <span className="font-semibold text-slate-900">

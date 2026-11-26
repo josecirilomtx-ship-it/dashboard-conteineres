@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Container, Loader2, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 import type { AuthUser } from "@/lib/types";
 
 const SESSION_CHECK_TIMEOUT_MS = 4000;
@@ -125,12 +126,16 @@ export default function LoginScreen() {
   const busy = checkingSession || loading || user !== null;
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-3 py-4 sm:px-6 sm:py-6">
       <div className="pointer-events-none absolute -left-32 -top-32 h-80 w-80 rounded-full bg-indigo-200/40 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-40 -right-24 h-96 w-96 rounded-full bg-sky-200/40 blur-3xl" />
 
-      <div className="relative w-full max-w-md rounded-3xl border border-slate-200/80 bg-white px-7 py-9 shadow-sm sm:px-10 sm:py-11">
-        <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white shadow-lg shadow-indigo-600/20">
+      <div className="relative mx-auto w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-8">
+        <div className="mb-3 flex justify-end">
+          <ThemeToggle />
+        </div>
+
+        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white shadow-lg shadow-indigo-600/20 sm:mb-6">
           <Container size={26} strokeWidth={1.8} />
         </div>
 
@@ -152,7 +157,7 @@ export default function LoginScreen() {
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
               <input
-                className="field pl-9"
+                className="field pl-9 text-base"
                 type="text"
                 name="username"
                 autoComplete="username"
@@ -173,7 +178,7 @@ export default function LoginScreen() {
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
               <input
-                className="field pl-9"
+                className="field pl-9 text-base"
                 type="password"
                 name="password"
                 autoComplete="current-password"
@@ -193,7 +198,7 @@ export default function LoginScreen() {
             </div>
           )}
 
-          <button type="submit" className="btn-primary w-full py-2.5" disabled={busy}>
+          <button type="submit" className="btn-primary min-h-[44px] w-full py-2.5" disabled={busy}>
             {busy ? <Loader2 className="animate-spin" size={16} /> : <ShieldCheck size={16} />}
             {checkingSession
               ? "Verificando..."

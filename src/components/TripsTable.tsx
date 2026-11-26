@@ -165,8 +165,8 @@ export default function TripsTable({ trips }: Props) {
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1400px] border-collapse text-left text-xs">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[1400px] whitespace-nowrap border-collapse text-left text-xs">
               <thead>
                 <tr className="bg-slate-50/80 text-[10px] uppercase tracking-wide text-slate-500">
                   {COLUMNS.map((column) => {

@@ -150,7 +150,7 @@ export default function Rankings({ trips }: Props) {
           <p className="text-xs text-slate-500">Participação, volume de viagens e ocorrências por participante</p>
         </div>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         <RankingPanel
           title="Entregas por Motorista"
           subtitle="Agrupado por motorista e código"

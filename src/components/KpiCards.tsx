@@ -121,7 +121,7 @@ export default function KpiCards({
   ];
 
   return (
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
       {cards.map(({ label, value, hint, icon: Icon, tone }) => {
         const classes = TONE_CLASSES[tone];
         return (

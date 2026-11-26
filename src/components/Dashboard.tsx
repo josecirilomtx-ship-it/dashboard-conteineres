@@ -247,7 +247,7 @@ export default function Dashboard({ user }: { user: AuthUser }) {
         onLogout={() => void handleLogout()}
       />
 
-      <main className="mx-auto max-w-[1600px] space-y-4 px-4 py-5 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1600px] space-y-4 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
         {!hydrated ? (
           <div className="panel flex h-72 items-center justify-center gap-2 text-sm text-slate-400">
             <Loader2 className="animate-spin" size={18} />
@@ -335,7 +335,7 @@ export default function Dashboard({ user }: { user: AuthUser }) {
         )}
       </main>
 
-      <footer className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-4 pb-6 text-[11px] text-slate-400 sm:px-6 lg:px-8">
+      <footer className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 pb-6 text-[11px] text-slate-400 sm:px-6 lg:px-8">
         <span>Gestão de Entregas · Dashboard operacional</span>
         <span className="inline-flex items-center gap-1.5">
           <ShieldCheck size={13} />

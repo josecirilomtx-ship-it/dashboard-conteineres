@@ -2,6 +2,7 @@
 
 import { CloudDownload, Container, FileSpreadsheet, FileUp, Loader2, LogOut, RotateCcw } from "lucide-react";
 import MasterControls from "@/components/MasterControls";
+import ThemeToggle from "@/components/ThemeToggle";
 import type { AuthUser } from "@/lib/types";
 import { formatDateTimeBR, formatNumber } from "@/lib/format";
 
@@ -34,7 +35,7 @@ export default function Header({
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1600px] flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white shadow-md shadow-indigo-600/20">
             <Container size={20} strokeWidth={1.9} />
@@ -49,7 +50,9 @@ export default function Header({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <ThemeToggle />
+
           {fileName && (
             <div className="hidden max-w-[280px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 md:flex">
               <FileSpreadsheet className="shrink-0 text-emerald-600" size={16} />

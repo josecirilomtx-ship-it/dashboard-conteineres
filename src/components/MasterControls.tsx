@@ -104,7 +104,8 @@ export default function MasterControls() {
         title="Controle de usuários (somente master)"
       >
         <Users size={16} />
-        <span className="hidden sm:inline">Usuários</span>
+        <span className="hidden sm:inline">Gestão de Usuários</span>
+        <span className="sm:hidden">Usuários</span>
         {onlineCount > 0 && (
           <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
             {onlineCount}
@@ -116,7 +117,7 @@ export default function MasterControls() {
         <div
           role="dialog"
           aria-label="Controle de usuários viewers"
-          className="absolute right-0 top-full z-50 mt-2 w-[min(92vw,390px)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10"
+          className="absolute right-0 top-full z-50 mt-2 max-h-[85vh] w-[95vw] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 sm:w-[42rem] sm:max-w-2xl"
         >
           <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
             <div>
@@ -149,7 +150,13 @@ export default function MasterControls() {
 
           {error && <p className="mt-2 text-[11px] text-rose-600">{error}</p>}
 
-          <div className="mt-2.5 max-h-[360px] space-y-2 overflow-auto pr-0.5">
+          <div className="mt-2 hidden grid-cols-[minmax(0,1fr)_130px_auto] gap-3 border-b border-slate-100 px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400 sm:grid">
+            <span>Usuário</span>
+            <span>Status</span>
+            <span>Ações</span>
+          </div>
+
+          <div className="mt-2.5 space-y-2 sm:max-h-[360px] sm:overflow-y-auto sm:pr-0.5">
             {!loading && viewers.length === 0 && (
               <p className="py-6 text-center text-xs text-slate-400">Nenhum usuário viewer configurado.</p>
             )}
@@ -158,12 +165,12 @@ export default function MasterControls() {
               const isBusy = busy !== null;
               return (
                 <div key={viewer.username} className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-col gap-2 sm:grid sm:grid-cols-[minmax(0,1fr)_130px_auto] sm:items-center sm:gap-3">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold text-slate-800">{viewer.username}</p>
                       <p className="mt-0.5 text-[10px] text-slate-500">
                         {viewer.active
-                          ? `Online · ${viewer.sessions.length} ${viewer.sessions.length === 1 ? "sessão" : "sessões"}`
+                          ? `Logado · ${viewer.sessions.length} ${viewer.sessions.length === 1 ? "sessão" : "sessões"}`
                           : "Offline"}
                         {viewer.blocked && (
                           <span className="ml-1 font-semibold text-rose-600">· Bloqueado</span>
@@ -176,7 +183,7 @@ export default function MasterControls() {
                       )}
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`w-fit shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         viewer.blocked
                           ? "bg-rose-100 text-rose-700"
                           : viewer.active
@@ -184,41 +191,39 @@ export default function MasterControls() {
                             : "bg-slate-200 text-slate-600"
                       }`}
                     >
-                      {viewer.blocked ? "Bloqueado" : viewer.active ? "Online" : "Offline"}
+                      {viewer.blocked ? "Bloqueado" : viewer.active ? "Logado" : "Offline"}
                     </span>
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      className="btn-chip py-1 text-[11px]"
-                      disabled={isBusy}
-                      onClick={() =>
-                        void runAction(viewer.blocked ? "unblock" : "block", viewer)
-                      }
-                    >
-                      {busy === `${viewer.blocked ? "unblock" : "block"}:${viewer.username}` ? (
-                        <Loader2 size={12} className="animate-spin" />
-                      ) : viewer.blocked ? (
-                        <CheckCircle2 size={12} />
-                      ) : (
-                        <Ban size={12} />
-                      )}
-                      {viewer.blocked ? "Liberar" : "Bloquear"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-chip py-1 text-[11px]"
-                      disabled={isBusy || !viewer.active}
-                      onClick={() => void runAction("force-logout", viewer)}
-                      title="Encerrar todas as sessões deste usuário"
-                    >
-                      {busy === `force-logout:${viewer.username}` ? (
-                        <Loader2 size={12} className="animate-spin" />
-                      ) : (
-                        <LogOut size={12} />
-                      )}
-                      Forçar saída
-                    </button>
+                    <div className="flex flex-wrap gap-1.5 sm:flex-nowrap">
+                      <button
+                        type="button"
+                        className="btn-chip min-h-[40px] w-full py-1 text-[11px] sm:w-auto"
+                        disabled={isBusy}
+                        onClick={() => void runAction(viewer.blocked ? "unblock" : "block", viewer)}
+                      >
+                        {busy === `${viewer.blocked ? "unblock" : "block"}:${viewer.username}` ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : viewer.blocked ? (
+                          <CheckCircle2 size={12} />
+                        ) : (
+                          <Ban size={12} />
+                        )}
+                        {viewer.blocked ? "Liberar" : "Bloquear"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-chip min-h-[40px] w-full py-1 text-[11px] sm:w-auto"
+                        disabled={isBusy || !viewer.active}
+                        onClick={() => void runAction("force-logout", viewer)}
+                        title="Encerrar todas as sessões deste usuário"
+                      >
+                        {busy === `force-logout:${viewer.username}` ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <LogOut size={12} />
+                        )}
+                        Forçar saída
+                      </button>
+                    </div>
                   </div>
                 </div>
               );

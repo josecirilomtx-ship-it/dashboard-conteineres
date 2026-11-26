@@ -29,7 +29,7 @@ export default function UploadScreen({
   const [dragging, setDragging] = useState(false);
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white px-6 py-14 shadow-sm sm:px-12 sm:py-20">
+    <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white px-4 py-8 shadow-sm sm:px-8 sm:py-12">
       <div className="pointer-events-none absolute -left-32 -top-32 h-80 w-80 rounded-full bg-indigo-200/40 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-40 -right-24 h-96 w-96 rounded-full bg-sky-200/40 blur-3xl" />
 

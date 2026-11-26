@@ -179,8 +179,9 @@ export default function FirstTripCard({ trips }: Props) {
         </label>
       </div>
 
-      <div className="max-h-[420px] overflow-auto">
-        <table className="w-full text-left text-xs">
+      <div className="w-full overflow-x-auto">
+        <div className="max-h-[420px] overflow-y-auto">
+          <table className="w-full min-w-[760px] whitespace-nowrap text-left text-xs">
           <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
             <tr>
               <th className="px-5 py-2.5 font-semibold">Motorista</th>
@@ -282,7 +283,8 @@ export default function FirstTripCard({ trips }: Props) {
               </td>
             </tr>
           </tfoot>
-        </table>
+          </table>
+        </div>
       </div>
     </section>
   );
