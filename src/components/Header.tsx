@@ -1,0 +1,80 @@
+"use client";
+
+import { CloudDownload, Container, FileSpreadsheet, FileUp, Loader2, RotateCcw } from "lucide-react";
+import { formatNumber } from "@/lib/format";
+
+type Props = {
+  fileName?: string;
+  totalRows: number;
+  sheetCount: number;
+  loading: boolean;
+  onNewFile: () => void;
+  onDriveFile: () => void;
+  onReset: () => void;
+};
+
+export default function Header({ fileName, totalRows, sheetCount, loading, onNewFile, onDriveFile, onReset }: Props) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white shadow-md shadow-indigo-600/20">
+            <Container size={20} strokeWidth={1.9} />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
+              Gestão de Entregas
+            </h1>
+            <p className="truncate text-[11px] text-slate-500">
+              Painel operacional de contêineres
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {fileName && (
+            <div className="hidden max-w-[280px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 md:flex">
+              <FileSpreadsheet className="shrink-0 text-emerald-600" size={16} />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-slate-700">{fileName}</p>
+                <p className="text-[10px] text-slate-500">
+                  {formatNumber(totalRows)} viagens · {sheetCount} {sheetCount === 1 ? "aba" : "abas"}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="btn-soft"
+            onClick={onDriveFile}
+            disabled={loading}
+            title="Recarregar BD_Entregas.csv do Google Drive"
+          >
+            {loading ? <Loader2 className="animate-spin" size={16} /> : <CloudDownload size={16} />}
+            <span className="hidden md:inline">Atualizar do Drive</span>
+            <span className="md:hidden">Drive</span>
+          </button>
+
+          <button type="button" className="btn-primary" onClick={onNewFile} disabled={loading}>
+            {loading ? <Loader2 className="animate-spin" size={16} /> : <FileUp size={16} />}
+            <span className="hidden sm:inline">Carregar Nova Planilha</span>
+            <span className="sm:hidden">Nova Planilha</span>
+          </button>
+
+          {fileName && (
+            <button
+              type="button"
+              className="btn-soft px-2.5"
+              onClick={onReset}
+              title="Limpar dados e voltar ao upload"
+              aria-label="Limpar dados"
+            >
+              <RotateCcw size={16} />
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,31 @@
+# Dependências e build
+node_modules
+.next
+out
+build
+*.tsbuildinfo
+next-env.d.ts
+
+# Ambientes e segredos
+.env
+.env*.local
+credentials.json
+token.json
+*.pem
+*.key
+
+# Python
+.venv
+venv
+__pycache__
+*.py[cod]
+
+# Dados e planilhas (baixados/generated)
+*.csv
+*.xls
+*.xlsx
+public/BD_Entregas.csv
+
+# Sistema
+.DS_Store
+Thumbs.db
