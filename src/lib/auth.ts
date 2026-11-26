@@ -160,19 +160,21 @@ function parseViewerUsers(): ViewerUser[] {
 
 export async function authenticate(username: string, password: string): Promise<SessionUser | null> {
   try {
+    const cleanUsername = username.trim();
+    const cleanPassword = password.trim();
     const state = await getUserControlState();
 
     const masterUser = process.env.MASTER_USER?.trim();
-    if (masterUser && safeTextEquals(username, masterUser)) {
+    if (masterUser && safeTextEquals(cleanUsername, masterUser)) {
       const stored = process.env.MASTER_PASSWORD_HASH?.trim() || process.env.MASTER_PASSWORD?.trim() || "";
-      if (verifyPassword(password, stored)) {
+      if (verifyPassword(cleanPassword, stored)) {
         return { username: masterUser, role: "master" };
       }
     }
 
     for (const viewer of parseViewerUsers()) {
       if (state.blocked.includes(viewer.username)) continue;
-      if (safeTextEquals(username, viewer.username) && verifyPassword(password, viewer.password)) {
+      if (safeTextEquals(cleanUsername, viewer.username) && verifyPassword(cleanPassword, viewer.password)) {
         return { username: viewer.username, role: viewer.role };
       }
     }
@@ -246,24 +248,34 @@ export async function verifySessionToken(token: string): Promise<Session | null>
       return null;
     }
 
-    const state = await getUserControlState();
-    const active = state.sessions.find((session) => session.sid === sid);
-    if (
-      !active ||
-      active.username !== username ||
-      active.role !== role ||
-      active.exp !== exp ||
-      (role === "viewer" && state.blocked.includes(username))
-    ) {
+    // O token assinado é a fonte da verdade. Em serverless, cada instância tem
+    // o seu próprio /tmp e a escrita em segundo plano pode não chegar antes da
+    // próxima requisição; exigir o registo local faria o login "preso".
+    let active: StoredSession | undefined;
+    if (role === "viewer") {
+      const state = await getUserControlState();
+      if (state.blocked.includes(username)) return null;
+      active = state.sessions.find((session) => session.sid === sid);
+    }
+
+    if (active && (active.username !== username || active.role !== role || active.exp !== exp)) {
       return null;
     }
 
-    if (nowSeconds() - active.lastSeen > LAST_SEEN_THROTTLE_SECONDS) {
+    // Re-registro best-effort apenas para o painel administrativo.
+    if (!active) {
+      const now = nowSeconds();
+      void mutateUserControlState((draft) => {
+        if (!draft.sessions.some((session) => session.sid === sid)) {
+          draft.sessions.push({ sid, username, role, exp, loginAt: now, lastSeen: now });
+        }
+      }).catch(() => undefined);
+    } else if (nowSeconds() - active.lastSeen > LAST_SEEN_THROTTLE_SECONDS) {
       const lastSeen = nowSeconds();
-      await mutateUserControlState((draft) => {
+      void mutateUserControlState((draft) => {
         const found = draft.sessions.find((session) => session.sid === sid);
         if (found) found.lastSeen = lastSeen;
-      });
+      }).catch(() => undefined);
     }
 
     return { username, role, sid, exp };

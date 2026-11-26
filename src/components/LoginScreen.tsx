@@ -1,39 +1,51 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, Container, Loader2, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
+import type { AuthUser } from "@/lib/types";
+
+const SESSION_CHECK_TIMEOUT_MS = 4000;
 
 export default function LoginScreen() {
+  const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [authenticated, setAuthenticated] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const redirectTimer = useRef<number | undefined>(undefined);
 
-  // No carregamento inicial, confirma a sessão sem cache e com timeout de segurança.
-  // Se a requisição falhar ou demorar, o formulário é sempre liberado no finally.
+  // Verificação inicial: timeout de rede + finally garantem que o formulário
+  // nunca fica preso em "Verificando sessão...".
   useEffect(() => {
     let active = true;
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 3000);
+    const emergencyTimer = window.setTimeout(() => {
+      if (active) {
+        setCheckingSession(false);
+        setLoading(false);
+      }
+    }, SESSION_CHECK_TIMEOUT_MS + 1000);
 
     void (async () => {
       try {
         const response = await fetch("/api/auth/session", {
           cache: "no-store",
-          signal: controller.signal,
+          signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS),
         });
         const payload = (await response.json().catch(() => null)) as
-          | { authenticated?: boolean }
+          | { authenticated?: boolean; user?: AuthUser }
           | null;
+
         if (active && response.ok && payload?.authenticated) {
-          window.location.replace("/");
+          setUser(payload.user ?? null);
+          router.refresh();
         }
       } catch {
-        // Falha temporária de rede: permanece no formulário de login.
+        // Rede indisponível ou timeout: segue com o formulário de login.
       } finally {
-        window.clearTimeout(timeout);
+        window.clearTimeout(emergencyTimer);
         if (active) {
           setCheckingSession(false);
           setLoading(false);
@@ -43,14 +55,19 @@ export default function LoginScreen() {
 
     return () => {
       active = false;
-      window.clearTimeout(timeout);
-      controller.abort();
+      window.clearTimeout(emergencyTimer);
+    };
+  }, [router]);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimer.current) window.clearTimeout(redirectTimer.current);
     };
   }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (loading || authenticated) return;
+    if (loading || checkingSession || user) return;
 
     setError(null);
     setLoading(true);
@@ -60,10 +77,10 @@ export default function LoginScreen() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username: username.trim(), password: password.trim() }),
       });
       const payload = (await response.json().catch(() => null)) as
-        | { error?: string; authenticated?: boolean }
+        | { error?: string; authenticated?: boolean; user?: AuthUser }
         | null;
 
       if (!response.ok || !payload?.authenticated) {
@@ -74,6 +91,8 @@ export default function LoginScreen() {
           setError(status ? `${detail} (HTTP ${status})` : detail);
         } else if (status === 401) {
           setError("Usuário ou senha inválidos (HTTP 401).");
+        } else if (status === 403) {
+          setError("Acesso negado (HTTP 403).");
         } else if (status >= 500) {
           setError(`Erro interno no servidor (HTTP ${status}). Tente novamente em instantes.`);
         } else if (status) {
@@ -84,17 +103,26 @@ export default function LoginScreen() {
         return;
       }
 
-      // Atualiza o estado imediatamente e faz uma navegação completa: isso
-      // garante que o cookie recém-criado seja enviado na próxima requisição,
-      // sem depender do cache do router do App Router.
-      setAuthenticated(true);
-      window.location.replace("/");
+      // Atualiza o utilizador autenticado diretamente no estado da aplicação e
+      // pede um novo render dos Server Components com o cookie já gravado.
+      setUser(payload.user ?? { username: username.trim(), role: "master" });
+      setCheckingSession(false);
+      router.refresh();
+
+      // Se o router não trocar de tela, força uma navegação completa uma única vez.
+      redirectTimer.current = window.setTimeout(() => {
+        if (document.querySelector("[data-login-form]")) {
+          window.location.replace("/");
+        }
+      }, 1500);
     } catch {
       setError("Não foi possível contatar o servidor. Verifique a conexão e tente novamente.");
     } finally {
       setLoading(false);
     }
   }
+
+  const busy = checkingSession || loading || user !== null;
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
@@ -112,9 +140,10 @@ export default function LoginScreen() {
           {checkingSession && (
             <p className="mt-2 text-[11px] text-slate-400">Verificando sessão...</p>
           )}
+          {user && <p className="mt-2 text-[11px] text-emerald-600">Sessão iniciada · abrindo painel...</p>}
         </div>
 
-        <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
+        <form data-login-form className="mt-8 space-y-4" onSubmit={handleSubmit}>
           <label className="block">
             <span className="field-label">Usuário</span>
             <span className="relative block">
@@ -130,7 +159,7 @@ export default function LoginScreen() {
                 placeholder="Seu usuário"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
-                disabled={checkingSession || loading || authenticated}
+                disabled={busy}
                 required
               />
             </span>
@@ -151,7 +180,7 @@ export default function LoginScreen() {
                 placeholder="Sua senha"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                disabled={checkingSession || loading || authenticated}
+                disabled={busy}
                 required
               />
             </span>
@@ -164,17 +193,15 @@ export default function LoginScreen() {
             </div>
           )}
 
-          <button
-            type="submit"
-            className="btn-primary w-full py-2.5"
-            disabled={checkingSession || loading || authenticated}
-          >
-            {checkingSession || loading || authenticated ? (
-              <Loader2 className="animate-spin" size={16} />
-            ) : (
-              <ShieldCheck size={16} />
-            )}
-            {checkingSession ? "Verificando..." : loading ? "Entrando..." : authenticated ? "Redirecionando..." : "Entrar"}
+          <button type="submit" className="btn-primary w-full py-2.5" disabled={busy}>
+            {busy ? <Loader2 className="animate-spin" size={16} /> : <ShieldCheck size={16} />}
+            {checkingSession
+              ? "Verificando..."
+              : user
+                ? "Abrindo painel..."
+                : loading
+                  ? "Entrando..."
+                  : "Entrar"}
           </button>
         </form>
 

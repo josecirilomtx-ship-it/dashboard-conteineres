@@ -66,6 +66,7 @@ export default function Dashboard({ user }: { user: AuthUser }) {
       try {
         const response = await fetch("/api/auth/session", {
           cache: "no-store",
+          credentials: "same-origin",
           signal: controller.signal,
         });
         const data = (await response.json()) as { authenticated?: boolean };
@@ -134,6 +135,7 @@ export default function Dashboard({ user }: { user: AuthUser }) {
         const response = await fetch(DRIVE_API_URL, {
           method: force ? "POST" : "GET",
           cache: "no-store",
+          credentials: "same-origin",
         });
         const payload = (await response.json().catch(() => null)) as
           | (Dataset & { error?: string })

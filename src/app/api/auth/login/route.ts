@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     ? (body as { username: string }).username.trim()
     : "";
   const password = typeof (body as { password?: unknown })?.password === "string"
-    ? (body as { password: string }).password
+    ? (body as { password: string }).password.trim()
     : "";
 
   const user = username && password ? await authenticate(username, password) : null;
