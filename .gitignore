@@ -22,6 +22,7 @@ __pycache__
 *.py[cod]
 
 # Dados e planilhas (baixados/generated)
+.data/
 *.csv
 *.xls
 *.xlsx
