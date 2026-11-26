@@ -6,10 +6,10 @@
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
     "start": "next start",
-    "drive": ".venv\\Scripts\\python.exe scripts/download_drive.py",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "googleapis": "^190.0.0",
     "lucide-react": "^1.80.0",
     "next": "^16.4.6",
     "react": "^19.3.1",

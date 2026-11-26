@@ -2,77 +2,62 @@
 
 ## Objetivo atual
 
-O projeto é um dashboard Next.js/TypeScript para gestão de entregas de contêineres. O fluxo atual prioriza a leitura do arquivo **`BD_Entregas.csv`** obtido do **Google Drive** por meio de um script Python, com carregamento automático/manual no painel pelo navegador.
+Dashboard Next.js/TypeScript para gestão de entregas de contêineres. A fonte principal de dados é o `BD_Entregas.csv` do Google Drive, lido **diretamente no servidor Next.js** pela API Route `/api/entregas`, sem scripts Python locais.
 
 ## O que já está implementado
 
-### Dashboard
-
-- Upload manual de arquivos `.xlsx`, `.xls` e `.csv` via botão ou drag & drop.
-- Leitura de todas as abas de planilhas, com seleção de aba ativa ou consolidação (`ALL`).
-- Persistência do dataset em `localStorage`.
-- Filtros globais sincronizados: período, Hoje/Últimos 7 dias/Mês Atual, mês/ano, turno, letra, status, local e busca textual.
-- KPIs: Total de Viagens, Contêineres Entregues, Média Diária, Cumprimento de Prazo e Ocorrências.
-- Participação percentual por local no card de Total de Viagens e por material no card de Contêineres Entregues.
-- Evolução Diária com média móvel de 7 dias, toggle de exibição e cruzamento Data x Material.
-- Distribuição por Turno na ordem `06X12 → 12X18 → 18X00 → 00X06`.
-- Tempo Médio de Entrega por Material na ordem definida: Calcário, Calcítico, Dolomítico, Alumínio e Dunito.
-- Card de Ocorrências com Top 5 motivos.
-- Card de Primeira Viagem por Motorista com janelas 06h–18h e 18h–06h, filtros locais de Data/Turno/Letra e **dia atual selecionado por padrão**.
-- Card de Intervalo Médio entre Entregas com filtro de data em ordem decrescente e quantidade de viagens/intervalos abaixo do valor médio.
-- Rankings de motoristas e cavalos; no ranking de cavalos há total de horas trabalhadas e paradas.
-- Tabela analítica ordenável e paginada.
-
-### Compatibilidade CSV
-
-- Suporte a delimitadores `;`, `,`, tabulação e `|`.
-- Decodificação UTF-8 e Windows-1252.
-- Aliases de cabeçalhos com/sem acentos, incluindo `Nº Nota Fiscal`, `Numero Cntr`, `Tempo Medio`, etc.
-- Datas ISO, `dd/mm/aaaa`, `mm/dd/aa`, `dd/mm/aa` e seriais do Excel.
-- Horários `HH:MM` e decimais.
-- Limpeza de ocorrências exportadas pelo SharePoint como JSON: apenas o texto legível é exibido.
-
 ### Integração com Google Drive
 
-- `scripts/download_drive.py`: autenticação OAuth com escopo somente leitura (`drive.readonly`), busca do arquivo mais recente chamado `BD_Entregas.csv` e download para `public/BD_Entregas.csv`.
-- `ler_drive.py`: atalho na raiz para executar o mesmo fluxo.
-- `npm run drive`: comando para rodar o download usando `.venv\Scripts\python.exe`.
-- Botões no painel: **Atualizar do Drive** (cabeçalho) e **Carregar BD_Entregas.csv do Drive** (tela de upload).
-- Após autorização inicial, o token é salvo em `token.json` e reaproveitado.
-- Último download concluído: **1.342 registros**, período de **26/10/2026** a **25/11/2026**.
+- Rota `src/app/api/entregas/route.ts` com `googleapis`.
+- Autenticação via `google.auth.GoogleAuth` usando `GOOGLE_CLIENT_EMAIL` e `GOOGLE_PRIVATE_KEY` (com `.replace(/\\n/g, "\n")`).
+- Escopo somente leitura: `https://www.googleapis.com/auth/drive.readonly`.
+- Busca por `DRIVE_FILE_ID` (prioridade) ou `DRIVE_FILE_NAME` (padrão `BD_Entregas.csv`).
+- Download de arquivos binários/CSV ou exportação de Google Sheets nativos como CSV.
+- Parsing no servidor com `parseWorkbook`, retornando o dataset processado em JSON.
+- `export const dynamic = "force-dynamic"` e `Cache-Control: no-store`.
+- `.env.example` documentando as variáveis necessárias.
+- Botão **Sincronizar Google Drive** no cabeçalho e na tela inicial, com estado de carregamento.
+- Exibição do horário da última atualização no cabeçalho.
+- Sincronização automática ao abrir o painel sem dados persistidos.
+
+### Dashboard
+
+- Upload manual de `.xlsx`, `.xls` e `.csv` mantido como opção secundária.
+- Persistência em `localStorage`.
+- Filtros globais sincronizados: período, Hoje/Últimos 7 dias/Mês Atual, mês/ano, turno, letra, status, local e busca textual.
+- KPIs, participação por local/material, evolução diária com média móvel de 7 dias, distribuição por turno, tempo médio por material, ocorrências Top 5.
+- Cards de Primeira Viagem por Motorista (dia atual por padrão) e Intervalo Médio entre Entregas.
+- Rankings de motoristas/cavalos e tabela analítica ordenável e paginada.
+- Limpeza de ocorrências exportadas pelo SharePoint como JSON.
+
+### Segurança
+
+- `.gitignore` cobre `.env*`, `credentials.json`, `token.json`, `.venv`, `node_modules`, chaves e dados grandes; `.env.example` é exceção versionada.
+- Scripts Python antigos (`scripts/download_drive.py` e `ler_drive.py`) e o comando local de download foram removidos.
+- O arquivo estático `public/BD_Entregas.csv` foi removido para evitar cache antigo.
 
 ## Pendências
 
-- Não há pendência funcional bloqueante.
-- Em uma nova máquina, é necessário fornecer seu próprio `credentials.json` e autorizar o acesso uma vez; `credentials.json` e `token.json` **não** foram incluídos neste backup.
-- Sempre que o CSV no Drive for atualizado, execute `npm run drive` e clique em **Atualizar do Drive**.
-- Opcional: agendar a atualização automática do CSV ou trocar o arquivo estático em `public/` por uma API route caso queira disparar o download diretamente pelo navegador.
+- Preencher `.env.local` com as credenciais da conta de serviço do Google Cloud.
+- Compartilhar o arquivo do Drive com o e-mail da conta de serviço (ou informar `DRIVE_FILE_ID`).
+- Validar a rota em produção com as credenciais reais.
 
 ## Último erro encontrado
 
-Erro relatado no painel:
+Antes da migração:
 
-> `BD_Entregas.csv não encontrado. Execute "npm run drive" para baixar a versão mais recente do Google Drive.`
+> `BD_Entregas.csv não encontrado. Execute o download local para baixar a versão mais recente do Google Drive.`
 
-Causa: o arquivo `public/BD_Entregas.csv` ainda não existia porque o download/autorização do Google Drive não havia sido concluído.
+Causa: o dashboard buscava o arquivo estático em `public/`, que só existia após executar o script Python local.
 
-Situação atual: **resolvido**. A credencial OAuth foi autorizada, o script baixou o arquivo e o dashboard carregou os 1.342 registros sem erros no console. Também foi corrigido o texto das ocorrências, que vinha encapsulado em JSON do SharePoint.
+Situação atual: a rota `/api/entregas` substitui esse fluxo. Sem as variáveis de ambiente, a rota responde com erro orientando a configuração de `GOOGLE_CLIENT_EMAIL`/`GOOGLE_PRIVATE_KEY`.
 
 ## Como executar
 
 ```powershell
 npm install
+Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Para atualizar os dados do Drive:
-
-```powershell
-npm run drive
-```
-
-Ou, alternativamente:
-
-```powershell
-.venv\Scripts\python.exe ler_drive.py
-```
+Acesse `http://localhost:3000` e clique em **Sincronizar Google Drive**.

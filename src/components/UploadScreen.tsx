@@ -6,18 +6,26 @@ import { AlertCircle, BarChart3, CloudDownload, FileSpreadsheet, Loader2, Shield
 type Props = {
   onFile: (file: File) => void;
   openPicker: () => void;
-  onDriveFile: () => void;
+  onSyncDrive: () => void;
   loading: boolean;
+  loadingMessage: string;
   error: string | null;
 };
 
 const HIGHLIGHTS = [
   { icon: BarChart3, text: "Indicadores e gráficos em tempo real" },
   { icon: Trophy, text: "Rankings de motoristas e cavalos" },
-  { icon: ShieldCheck, text: "Leitura 100% local, sem enviar dados" },
+  { icon: ShieldCheck, text: "Drive via API Route; upload local opcional" },
 ];
 
-export default function UploadScreen({ onFile, openPicker, onDriveFile, loading, error }: Props) {
+export default function UploadScreen({
+  onFile,
+  openPicker,
+  onSyncDrive,
+  loading,
+  loadingMessage,
+  error,
+}: Props) {
   const [dragging, setDragging] = useState(false);
 
   return (
@@ -33,8 +41,8 @@ export default function UploadScreen({ onFile, openPicker, onDriveFile, loading,
           Seu painel de entregas começa aqui
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-500 sm:text-base">
-          Arraste uma planilha de viagens para visualizar indicadores, evolução diária, rankings de
-          produtividade e a tabela analítica completa — tudo no seu navegador.
+          Sincronize o BD_Entregas.csv diretamente do Google Drive ou arraste uma planilha local para
+          visualizar indicadores, evolução diária, rankings de produtividade e a tabela analítica.
         </p>
 
         <div
@@ -76,20 +84,25 @@ export default function UploadScreen({ onFile, openPicker, onDriveFile, loading,
             {loading ? <Loader2 className="animate-spin" size={24} /> : <UploadCloud size={24} />}
           </div>
           <p className="mt-4 text-sm font-semibold text-slate-800">
-            {loading ? "Lendo planilha..." : "Arraste o arquivo aqui ou clique para selecionar"}
+            {loading ? loadingMessage : "Arraste o arquivo aqui ou clique para selecionar"}
           </p>
-          <p className="mt-1.5 text-xs text-slate-500">Arquivos .xlsx, .xls e .csv · todas as abas são lidas</p>
+          <p className="mt-1.5 text-xs text-slate-500">
+            Upload manual (opcional): .xlsx, .xls e .csv · todas as abas são lidas
+          </p>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-          <button type="button" className="btn-soft" onClick={onDriveFile} disabled={loading}>
+          <button type="button" className="btn-primary" onClick={onSyncDrive} disabled={loading}>
             {loading ? <Loader2 className="animate-spin" size={16} /> : <CloudDownload size={16} />}
-            Carregar BD_Entregas.csv do Drive
+            {loading ? "Sincronizando Google Drive..." : "Carregar BD_Entregas.csv do Drive"}
           </button>
-          <span className="text-[11px] text-slate-400">
-            Atualize o arquivo com <code className="font-mono text-slate-500">npm run drive</code>
-          </span>
+          <button type="button" className="btn-soft" onClick={openPicker} disabled={loading}>
+            Carregar planilha local
+          </button>
         </div>
+        <p className="mt-2 text-[11px] text-slate-400">
+          A leitura do Drive é feita pelo servidor, sem scripts locais.
+        </p>
 
         {error && (
           <div className="mt-5 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-sm text-rose-700">

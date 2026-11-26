@@ -1,19 +1,29 @@
 "use client";
 
 import { CloudDownload, Container, FileSpreadsheet, FileUp, Loader2, RotateCcw } from "lucide-react";
-import { formatNumber } from "@/lib/format";
+import { formatDateTimeBR, formatNumber } from "@/lib/format";
 
 type Props = {
   fileName?: string;
   totalRows: number;
   sheetCount: number;
   loading: boolean;
+  lastUpdated?: string;
   onNewFile: () => void;
-  onDriveFile: () => void;
+  onSyncDrive: () => void;
   onReset: () => void;
 };
 
-export default function Header({ fileName, totalRows, sheetCount, loading, onNewFile, onDriveFile, onReset }: Props) {
+export default function Header({
+  fileName,
+  totalRows,
+  sheetCount,
+  loading,
+  lastUpdated,
+  onNewFile,
+  onSyncDrive,
+  onReset,
+}: Props) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -26,7 +36,7 @@ export default function Header({ fileName, totalRows, sheetCount, loading, onNew
               Gestão de Entregas
             </h1>
             <p className="truncate text-[11px] text-slate-500">
-              Painel operacional de contêineres
+              {lastUpdated ? `Atualizado em ${formatDateTimeBR(lastUpdated)}` : "Painel operacional de contêineres"}
             </p>
           </div>
         </div>
@@ -46,17 +56,19 @@ export default function Header({ fileName, totalRows, sheetCount, loading, onNew
 
           <button
             type="button"
-            className="btn-soft"
-            onClick={onDriveFile}
+            className="btn-primary"
+            onClick={onSyncDrive}
             disabled={loading}
-            title="Recarregar BD_Entregas.csv do Google Drive"
+            title="Buscar a versão mais recente no Google Drive"
           >
             {loading ? <Loader2 className="animate-spin" size={16} /> : <CloudDownload size={16} />}
-            <span className="hidden md:inline">Atualizar do Drive</span>
-            <span className="md:hidden">Drive</span>
+            <span className="hidden md:inline">
+              {loading ? "Sincronizando..." : "Sincronizar Google Drive"}
+            </span>
+            <span className="md:hidden">{loading ? "Sincronizando..." : "Sincronizar"}</span>
           </button>
 
-          <button type="button" className="btn-primary" onClick={onNewFile} disabled={loading}>
+          <button type="button" className="btn-soft" onClick={onNewFile} disabled={loading}>
             {loading ? <Loader2 className="animate-spin" size={16} /> : <FileUp size={16} />}
             <span className="hidden sm:inline">Carregar Nova Planilha</span>
             <span className="sm:hidden">Nova Planilha</span>

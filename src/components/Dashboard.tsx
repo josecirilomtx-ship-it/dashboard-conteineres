@@ -19,16 +19,18 @@ import { parseWorkbook } from "@/lib/spreadsheet";
 import type { Dataset, FilterState } from "@/lib/types";
 
 const STORAGE_KEY = "dashboard-entregas:dataset:v1";
-const DRIVE_FILE_NAME = "BD_Entregas.csv";
-const DRIVE_FILE_URL = `/${DRIVE_FILE_NAME}`;
+const DRIVE_API_URL = "/api/entregas";
 
 export default function Dashboard() {
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState("Lendo planilha...");
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const autoSyncedRef = useRef(false);
+  const hadStoredDatasetRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -36,6 +38,7 @@ export default function Dashboard() {
       if (raw) {
         const parsed = JSON.parse(raw) as Dataset;
         if (parsed && parsed.sheets && typeof parsed.sheets === "object") {
+          hadStoredDatasetRef.current = true;
           setDataset(parsed);
         }
       }
@@ -74,6 +77,7 @@ export default function Dashboard() {
 
     setError(null);
     setLoading(true);
+    setLoadingMessage("Lendo planilha...");
     try {
       const buffer = await file.arrayBuffer();
       const parsed = await parseWorkbook(buffer, file.name);
@@ -91,33 +95,45 @@ export default function Dashboard() {
     }
   }, []);
 
-  const handleDriveFile = useCallback(async () => {
+  const syncDrive = useCallback(async () => {
     setError(null);
     setLoading(true);
+    setLoadingMessage("Sincronizando Google Drive...");
     try {
-      const response = await fetch(DRIVE_FILE_URL, { cache: "no-store" });
+      const response = await fetch(DRIVE_API_URL, { cache: "no-store" });
+      const payload = (await response.json().catch(() => null)) as
+        | (Dataset & { error?: string })
+        | { error?: string }
+        | null;
+
       if (!response.ok) {
         throw new Error(
-          response.status === 404
-            ? `${DRIVE_FILE_NAME} não encontrado. Execute "npm run drive" para baixar a versão mais recente do Google Drive.`
-            : `Não foi possível carregar ${DRIVE_FILE_NAME} (HTTP ${response.status}).`,
+          payload?.error || `Não foi possível sincronizar com o Google Drive (HTTP ${response.status}).`,
         );
       }
 
-      const buffer = await response.arrayBuffer();
-      const parsed = await parseWorkbook(buffer, DRIVE_FILE_NAME);
-      setDataset(parsed);
+      if (!payload || !("sheets" in payload) || typeof payload.sheets !== "object") {
+        throw new Error("O servidor retornou um payload inválido para os dados do Google Drive.");
+      }
+
+      setDataset(payload);
       setFilters(EMPTY_FILTERS);
     } catch (cause) {
       setError(
         cause instanceof Error
           ? cause.message
-          : `Não foi possível carregar ${DRIVE_FILE_NAME} do Google Drive.`,
+          : "Não foi possível sincronizar com o Google Drive.",
       );
     } finally {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!hydrated || autoSyncedRef.current || hadStoredDatasetRef.current) return;
+    autoSyncedRef.current = true;
+    void syncDrive();
+  }, [hydrated, syncDrive]);
 
   const handleReset = useCallback(() => {
     setDataset(null);
@@ -171,8 +187,9 @@ export default function Dashboard() {
         totalRows={allTrips.length}
         sheetCount={dataset ? Object.keys(dataset.sheets).length : 0}
         loading={loading}
+        lastUpdated={dataset?.loadedAt}
         onNewFile={openPicker}
-        onDriveFile={() => void handleDriveFile()}
+        onSyncDrive={() => void syncDrive()}
         onReset={handleReset}
       />
 
@@ -186,8 +203,9 @@ export default function Dashboard() {
           <UploadScreen
             onFile={(file) => void handleFile(file)}
             openPicker={openPicker}
-            onDriveFile={() => void handleDriveFile()}
+            onSyncDrive={() => void syncDrive()}
             loading={loading}
+            loadingMessage={loadingMessage}
             error={error}
           />
         ) : (
@@ -245,7 +263,7 @@ export default function Dashboard() {
         <span>Gestão de Entregas · Dashboard operacional</span>
         <span className="inline-flex items-center gap-1.5">
           <ShieldCheck size={13} />
-          Planilhas processadas localmente, sem envio de dados a servidores
+          Dados do Google Drive processados no servidor · uploads locais processados no navegador
         </span>
       </footer>
     </>
