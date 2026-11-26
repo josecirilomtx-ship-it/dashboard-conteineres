@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     ? (body as { password: string }).password
     : "";
 
-  const user = username && password ? authenticate(username, password) : null;
+  const user = username && password ? await authenticate(username, password) : null;
   if (!user) {
     return Response.json(
       { error: "Usuário ou senha inválidos." },

@@ -21,7 +21,7 @@ export async function GET() {
   const session = await getSession();
   if (!session || session.role !== "master") return forbidden();
 
-  return Response.json({ viewers: listViewerUsers() }, { headers: NO_STORE_HEADERS });
+  return Response.json({ viewers: await listViewerUsers() }, { headers: NO_STORE_HEADERS });
 }
 
 export async function POST(request: Request) {
@@ -41,20 +41,20 @@ export async function POST(request: Request) {
 
   let affected = 0;
   if (action === "block" || action === "unblock") {
-    if (!setViewerBlocked(username, action === "block")) {
+    if (!(await setViewerBlocked(username, action === "block"))) {
       return Response.json(
         { error: "Usuário viewer não encontrado." },
         { status: 404, headers: NO_STORE_HEADERS },
       );
     }
   } else if (action === "force-logout") {
-    affected = forceLogoutViewer(username);
+    affected = await forceLogoutViewer(username);
   } else {
     return Response.json({ error: "Ação inválida." }, { status: 400, headers: NO_STORE_HEADERS });
   }
 
   return Response.json(
-    { viewers: listViewerUsers(), affected },
+    { viewers: await listViewerUsers(), affected },
     { headers: NO_STORE_HEADERS },
   );
 }

@@ -61,12 +61,19 @@ export default function Dashboard({ user }: { user: AuthUser }) {
 
   useEffect(() => {
     const timer = window.setInterval(async () => {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 3000);
       try {
-        const response = await fetch("/api/auth/session", { cache: "no-store" });
+        const response = await fetch("/api/auth/session", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         const data = (await response.json()) as { authenticated?: boolean };
         if (data.authenticated === false) window.location.reload();
       } catch {
         // Falha temporária de rede não encerra a sessão local.
+      } finally {
+        window.clearTimeout(timeout);
       }
     }, 15_000);
     return () => window.clearInterval(timer);

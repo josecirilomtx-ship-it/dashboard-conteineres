@@ -7,16 +7,23 @@ export default function LoginScreen() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [loading, setLoading] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
 
-  // No carregamento inicial, confirma a sessão sem cache. Se o cookie já existir
-  // (ex.: login anterior), força uma navegação completa para o dashboard.
+  // No carregamento inicial, confirma a sessão sem cache e com timeout de segurança.
+  // Se a requisição falhar ou demorar, o formulário é sempre liberado no finally.
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 3000);
+
     void (async () => {
       try {
-        const response = await fetch("/api/auth/session", { cache: "no-store" });
+        const response = await fetch("/api/auth/session", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         const payload = (await response.json().catch(() => null)) as
           | { authenticated?: boolean }
           | null;
@@ -25,10 +32,19 @@ export default function LoginScreen() {
         }
       } catch {
         // Falha temporária de rede: permanece no formulário de login.
+      } finally {
+        window.clearTimeout(timeout);
+        if (active) {
+          setCheckingSession(false);
+          setLoading(false);
+        }
       }
     })();
+
     return () => {
       active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
     };
   }, []);
 
@@ -93,6 +109,9 @@ export default function LoginScreen() {
         <div className="text-center">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Gestão de Entregas</h1>
           <p className="mt-2 text-sm text-slate-500">Entre com sua conta para acessar o painel operacional.</p>
+          {checkingSession && (
+            <p className="mt-2 text-[11px] text-slate-400">Verificando sessão...</p>
+          )}
         </div>
 
         <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
@@ -111,7 +130,7 @@ export default function LoginScreen() {
                 placeholder="Seu usuário"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
-                disabled={loading || authenticated}
+                disabled={checkingSession || loading || authenticated}
                 required
               />
             </span>
@@ -132,7 +151,7 @@ export default function LoginScreen() {
                 placeholder="Sua senha"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                disabled={loading || authenticated}
+                disabled={checkingSession || loading || authenticated}
                 required
               />
             </span>
@@ -145,9 +164,17 @@ export default function LoginScreen() {
             </div>
           )}
 
-          <button type="submit" className="btn-primary w-full py-2.5" disabled={loading || authenticated}>
-            {loading || authenticated ? <Loader2 className="animate-spin" size={16} /> : <ShieldCheck size={16} />}
-            {loading ? "Entrando..." : authenticated ? "Redirecionando..." : "Entrar"}
+          <button
+            type="submit"
+            className="btn-primary w-full py-2.5"
+            disabled={checkingSession || loading || authenticated}
+          >
+            {checkingSession || loading || authenticated ? (
+              <Loader2 className="animate-spin" size={16} />
+            ) : (
+              <ShieldCheck size={16} />
+            )}
+            {checkingSession ? "Verificando..." : loading ? "Entrando..." : authenticated ? "Redirecionando..." : "Entrar"}
           </button>
         </form>
 

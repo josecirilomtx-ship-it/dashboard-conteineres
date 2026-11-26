@@ -1,6 +1,12 @@
 import { createHash, createHmac, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { AuthRole, AuthUser } from "@/lib/types";
+import {
+  getUserControlState,
+  mutateUserControlState,
+  pruneSessions,
+} from "@/lib/user-control";
+import type { StoredSession } from "@/lib/user-control";
 
 export type Role = AuthRole;
 export type SessionUser = AuthUser;
@@ -14,20 +20,6 @@ type ViewerUser = {
   username: string;
   password: string;
   role: "viewer";
-};
-
-type ActiveSession = {
-  sid: string;
-  username: string;
-  role: AuthRole;
-  exp: number;
-  loginAt: number;
-  lastSeen: number;
-};
-
-type AuthStore = {
-  sessions: Map<string, ActiveSession>;
-  blocked: Set<string>;
 };
 
 export type AdminViewerSession = {
@@ -46,26 +38,29 @@ export type AdminViewer = {
 export const SESSION_COOKIE = "multitex_session";
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
-
-// Estado em memória compartilhado também entre recarregamentos do dev server.
-const GLOBAL_STORE_KEY = "__multitexAuthStore";
-type GlobalWithAuthStore = typeof globalThis & { [GLOBAL_STORE_KEY]?: AuthStore };
-const globalStore = globalThis as GlobalWithAuthStore;
-const store: AuthStore = globalStore[GLOBAL_STORE_KEY] ?? {
-  sessions: new Map<string, ActiveSession>(),
-  blocked: new Set<string>(),
-};
-globalStore[GLOBAL_STORE_KEY] = store;
+const SESSION_DEADLINE_MS = 2800;
+const LAST_SEEN_THROTTLE_SECONDS = 60;
 
 function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-function pruneExpiredSessions(): void {
-  const now = nowSeconds();
-  store.sessions.forEach((session, sid) => {
-    if (session.exp <= now) store.sessions.delete(sid);
-  });
+/** Impede que uma exceção ou espera externa prenda a leitura da sessão. */
+async function withDeadline<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms);
+        timer?.unref?.();
+      }),
+    ]);
+  } catch {
+    return fallback;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 function getSecret(): string {
@@ -163,26 +158,32 @@ function parseViewerUsers(): ViewerUser[] {
   }
 }
 
-export function authenticate(username: string, password: string): SessionUser | null {
-  const masterUser = process.env.MASTER_USER?.trim();
-  if (masterUser && safeTextEquals(username, masterUser)) {
-    const stored = process.env.MASTER_PASSWORD_HASH?.trim() || process.env.MASTER_PASSWORD?.trim() || "";
-    if (verifyPassword(password, stored)) {
-      return { username: masterUser, role: "master" };
-    }
-  }
+export async function authenticate(username: string, password: string): Promise<SessionUser | null> {
+  try {
+    const state = await getUserControlState();
 
-  for (const viewer of parseViewerUsers()) {
-    if (store.blocked.has(viewer.username)) continue;
-    if (safeTextEquals(username, viewer.username) && verifyPassword(password, viewer.password)) {
-      return { username: viewer.username, role: viewer.role };
+    const masterUser = process.env.MASTER_USER?.trim();
+    if (masterUser && safeTextEquals(username, masterUser)) {
+      const stored = process.env.MASTER_PASSWORD_HASH?.trim() || process.env.MASTER_PASSWORD?.trim() || "";
+      if (verifyPassword(password, stored)) {
+        return { username: masterUser, role: "master" };
+      }
     }
-  }
 
-  return null;
+    for (const viewer of parseViewerUsers()) {
+      if (state.blocked.includes(viewer.username)) continue;
+      if (safeTextEquals(username, viewer.username) && verifyPassword(password, viewer.password)) {
+        return { username: viewer.username, role: viewer.role };
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
 }
 
-export function signSession(user: SessionUser): string {
+export async function signSession(user: SessionUser): Promise<string> {
   const now = nowSeconds();
   const exp = now + SESSION_MAX_AGE_SECONDS;
   const sid = randomUUID();
@@ -195,35 +196,39 @@ export function signSession(user: SessionUser): string {
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const signature = createHmac("sha256", getSecret()).update(encoded).digest("base64url");
 
-  pruneExpiredSessions();
-  store.sessions.set(sid, {
+  const session: StoredSession = {
     sid,
     username: user.username,
     role: user.role,
     exp,
     loginAt: now,
     lastSeen: now,
+  };
+  await mutateUserControlState((state) => {
+    pruneSessions(state);
+    state.sessions = state.sessions.filter((item) => item.sid !== sid);
+    state.sessions.push(session);
   });
 
   return `${encoded}.${signature}`;
 }
 
-export function verifySessionToken(token: string): Session | null {
-  const secret = getSecretOrNull();
-  if (!secret) return null;
-
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [encoded, signature] = parts;
-  if (!encoded || !signature) return null;
-
-  const expected = createHmac("sha256", secret).update(encoded).digest();
-  const provided = Buffer.from(signature, "base64url");
-  if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
-    return null;
-  }
-
+export async function verifySessionToken(token: string): Promise<Session | null> {
   try {
+    const secret = getSecretOrNull();
+    if (!secret) return null;
+
+    const parts = token.split(".");
+    if (parts.length !== 2) return null;
+    const [encoded, signature] = parts;
+    if (!encoded || !signature) return null;
+
+    const expected = createHmac("sha256", secret).update(encoded).digest();
+    const provided = Buffer.from(signature, "base64url");
+    if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+      return null;
+    }
+
     const payload: unknown = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
     if (!payload || typeof payload !== "object") return null;
 
@@ -241,19 +246,26 @@ export function verifySessionToken(token: string): Session | null {
       return null;
     }
 
-    pruneExpiredSessions();
-    const active = store.sessions.get(sid);
+    const state = await getUserControlState();
+    const active = state.sessions.find((session) => session.sid === sid);
     if (
       !active ||
       active.username !== username ||
       active.role !== role ||
       active.exp !== exp ||
-      (role === "viewer" && store.blocked.has(username))
+      (role === "viewer" && state.blocked.includes(username))
     ) {
       return null;
     }
 
-    active.lastSeen = nowSeconds();
+    if (nowSeconds() - active.lastSeen > LAST_SEEN_THROTTLE_SECONDS) {
+      const lastSeen = nowSeconds();
+      await mutateUserControlState((draft) => {
+        const found = draft.sessions.find((session) => session.sid === sid);
+        if (found) found.lastSeen = lastSeen;
+      });
+    }
+
     return { username, role, sid, exp };
   } catch {
     return null;
@@ -261,16 +273,24 @@ export function verifySessionToken(token: string): Session | null {
 }
 
 export async function getSession(): Promise<Session | null> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return null;
-  return verifySessionToken(token);
+  return withDeadline(readSession(), SESSION_DEADLINE_MS, null);
+}
+
+async function readSession(): Promise<Session | null> {
+  try {
+    const token = (await cookies()).get(SESSION_COOKIE)?.value;
+    if (!token) return null;
+    return await verifySessionToken(token);
+  } catch {
+    return null;
+  }
 }
 
 export async function setSessionCookie(user: SessionUser): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set({
     name: SESSION_COOKIE,
-    value: signSession(user),
+    value: await signSession(user),
     httpOnly: true,
     sameSite: "lax",
     path: "/",
@@ -282,8 +302,12 @@ export async function setSessionCookie(user: SessionUser): Promise<void> {
 export async function clearSessionCookie(): Promise<void> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (token) {
-    const payload = verifySessionToken(token);
-    if (payload) store.sessions.delete(payload.sid);
+    const payload = await verifySessionToken(token);
+    if (payload) {
+      await mutateUserControlState((state) => {
+        state.sessions = state.sessions.filter((session) => session.sid !== payload.sid);
+      });
+    }
   }
 
   const cookieStore = await cookies();
@@ -303,11 +327,12 @@ export function publicSessionUser(session: Session): SessionUser {
 }
 
 /** Usuários viewers configurados, com situação de sessão e bloqueio (sem expor senhas). */
-export function listViewerUsers(): AdminViewer[] {
-  pruneExpiredSessions();
+export async function listViewerUsers(): Promise<AdminViewer[]> {
+  const state = await getUserControlState();
+  pruneSessions(state);
 
   return parseViewerUsers().map((viewer) => {
-    const sessions = Array.from(store.sessions.values())
+    const sessions = state.sessions
       .filter((session) => session.role === "viewer" && session.username === viewer.username)
       .map((session) => ({
         loginAt: session.loginAt,
@@ -318,34 +343,38 @@ export function listViewerUsers(): AdminViewer[] {
 
     return {
       username: viewer.username,
-      blocked: store.blocked.has(viewer.username),
+      blocked: state.blocked.includes(viewer.username),
       active: sessions.length > 0,
       sessions,
     };
   });
 }
 
-export function setViewerBlocked(username: string, blocked: boolean): boolean {
+export async function setViewerBlocked(username: string, blocked: boolean): Promise<boolean> {
   const normalized = username.trim();
   const exists = parseViewerUsers().some((viewer) => viewer.username === normalized);
   if (!exists) return false;
 
-  if (blocked) {
-    store.blocked.add(normalized);
-    forceLogoutViewer(normalized);
-  } else {
-    store.blocked.delete(normalized);
-  }
+  await mutateUserControlState((state) => {
+    if (blocked) {
+      if (!state.blocked.includes(normalized)) state.blocked.push(normalized);
+      state.sessions = state.sessions.filter(
+        (session) => !(session.role === "viewer" && session.username === normalized),
+      );
+    } else {
+      state.blocked = state.blocked.filter((item) => item !== normalized);
+    }
+  });
   return true;
 }
 
-export function forceLogoutViewer(username: string): number {
-  let removed = 0;
-  store.sessions.forEach((session, sid) => {
-    if (session.role === "viewer" && session.username === username.trim()) {
-      store.sessions.delete(sid);
-      removed += 1;
-    }
+export async function forceLogoutViewer(username: string): Promise<number> {
+  const normalized = username.trim();
+  return mutateUserControlState((state) => {
+    const before = state.sessions.length;
+    state.sessions = state.sessions.filter(
+      (session) => !(session.role === "viewer" && session.username === normalized),
+    );
+    return before - state.sessions.length;
   });
-  return removed;
 }
