@@ -1,6 +1,9 @@
 "use client";
 
+import { useRef } from "react";
 import { AlertTriangle, CalendarDays, Container, Route, Timer } from "lucide-react";
+import PngExportButton from "@/components/PngExportButton";
+import { toPngFileName } from "@/lib/exportReport";
 import type { CountPoint, MaterialCount } from "@/lib/analytics";
 import type { Kpis } from "@/lib/types";
 import { formatDecimal, formatDuration, formatNumber, formatPercent } from "@/lib/format";
@@ -81,6 +84,7 @@ export default function KpiCards({
       : kpis.compliancePct >= 80
         ? "amber"
         : "rose";
+  const sectionRef = useRef<HTMLElement | null>(null);
 
   const cards: { label: string; value: string; hint: string; icon: typeof Route; tone: Tone }[] = [
     {
@@ -121,16 +125,23 @@ export default function KpiCards({
   ];
 
   return (
-    <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+    <section ref={sectionRef} className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
       {cards.map(({ label, value, hint, icon: Icon, tone }) => {
         const classes = TONE_CLASSES[tone];
+        const cardKey = toPngFileName(label);
         return (
-          <article key={label} className="panel relative overflow-hidden p-5">
+          <article key={label} data-png-card={cardKey} className="panel relative overflow-hidden p-5">
             <div className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${classes.bar}`} />
             <div className="flex items-start justify-between gap-2">
               <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${classes.icon}`}>
                 <Icon size={18} strokeWidth={1.9} />
               </span>
+              <PngExportButton
+                getNode={() =>
+                  sectionRef.current?.querySelector<HTMLElement>(`[data-png-card="${cardKey}"]`) ?? null
+                }
+                name={label}
+              />
             </div>
             <p className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
             <p className="mt-1 text-[28px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">

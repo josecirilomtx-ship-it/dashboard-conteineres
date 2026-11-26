@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import PngExportButton from "@/components/PngExportButton";
 import { CalendarDays, Clock3, Filter, Truck } from "lucide-react";
 import type { Trip } from "@/lib/types";
 import {
@@ -83,9 +84,10 @@ export default function FirstTripCard({ trips }: Props) {
     () => averageClockTime(rows.map((row) => row.deliveryTime)),
     [rows],
   );
+  const cardRef = useRef<HTMLElement | null>(null);
 
   return (
-    <section className="panel">
+    <section ref={cardRef} className="panel">
       <div className="panel-header">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
@@ -99,9 +101,12 @@ export default function FirstTripCard({ trips }: Props) {
             </p>
           </div>
         </div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
-          {formatNumber(rows.length)} {rows.length === 1 ? "registro" : "registros"}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+            {formatNumber(rows.length)} {rows.length === 1 ? "registro" : "registros"}
+          </span>
+          <PngExportButton getNode={() => cardRef.current} name="primeira-e-ultima-viagem" />
+        </div>
       </div>
 
       <div className="grid gap-3 border-b border-slate-100 px-5 py-3 sm:grid-cols-2 lg:grid-cols-5">

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import PngExportButton from "@/components/PngExportButton";
 import {
   ArrowDown,
   ArrowUp,
@@ -97,6 +98,7 @@ export default function TripsTable({ trips }: Props) {
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "dataKey", dir: "desc" });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const tableRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setPage(1);
@@ -138,7 +140,7 @@ export default function TripsTable({ trips }: Props) {
   };
 
   return (
-    <section className="panel overflow-hidden">
+    <section ref={tableRef} className="panel overflow-hidden">
       <div className="panel-header">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
@@ -149,13 +151,14 @@ export default function TripsTable({ trips }: Props) {
             <p className="panel-subtitle">Clique nos cabeçalhos para ordenar · linhas com ocorrência ou atraso destacadas</p>
           </div>
         </div>
-        <div className="flex items-center gap-3 text-[10px] text-slate-500">
+        <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-500">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-amber-200" /> Ocorrência
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-rose-200" /> Atraso
           </span>
+          <PngExportButton getNode={() => tableRef.current} name="tabela-analitica-de-viagens" />
         </div>
       </div>
 

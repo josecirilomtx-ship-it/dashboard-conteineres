@@ -61,6 +61,41 @@ export async function exportNodeAsPng(node: HTMLElement, baseName: string): Prom
   triggerDownload(page.toDataURL("image/png"), `${baseName}.png`);
 }
 
+/** Remove acentos e caracteres inválidos para compor um nome de arquivo. */
+export function toPngFileName(value: string): string {
+  return (
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "exportacao"
+  );
+}
+
+/**
+ * Exporta apenas o bloco indicado em PNG, mantendo a proporção e o tamanho em
+ * que ele aparece no dashboard. A resolução é ampliada (3x a 4x) para nitidez.
+ */
+export async function exportElementAsPng(node: HTMLElement, baseName: string): Promise<void> {
+  const rect = node.getBoundingClientRect();
+  const pixelRatio = Math.min(4, Math.max(3, window.devicePixelRatio * 2));
+  const background = getComputedStyle(node).backgroundColor;
+
+  const canvas = await toCanvas(node, {
+    backgroundColor: background && background !== "rgba(0, 0, 0, 0)" ? background : "#ffffff",
+    pixelRatio,
+    width: Math.max(1, Math.round(rect.width)),
+    height: Math.max(1, Math.round(rect.height)),
+    skipFonts: true,
+    cacheBust: true,
+    // Controles de interface não fazem parte da imagem exportada.
+    filter: (element) => element.tagName !== "BUTTON",
+  });
+
+  triggerDownload(canvas.toDataURL("image/png"), `${toPngFileName(baseName)}.png`);
+}
+
 export async function exportNodeAsPdf(node: HTMLElement, baseName: string): Promise<void> {
   const captured = await captureReport(node);
   // PDF em A4: imagem já no formato A4, em uma única página (sem cortes entre páginas).

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -15,6 +15,7 @@ import {
   YAxis,
 } from "recharts";
 import { Activity, BarChart3, Layers3, TrendingUp, Users } from "lucide-react";
+import PngExportButton from "@/components/PngExportButton";
 import type { Trip } from "@/lib/types";
 import { countBy, dailySeries, stackedByLetraTurno } from "@/lib/analytics";
 
@@ -125,16 +126,20 @@ function ChartCard({
   subtitle,
   icon: Icon,
   action,
+  pngName,
   children,
 }: {
   title: string;
   subtitle: string;
   icon: typeof Activity;
   action?: React.ReactNode;
+  pngName: string;
   children: React.ReactNode;
 }) {
+  const cardRef = useRef<HTMLElement | null>(null);
+
   return (
-    <section className="panel">
+    <section ref={cardRef} className="panel">
       <div className="panel-header">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
@@ -145,7 +150,10 @@ function ChartCard({
             <p className="panel-subtitle">{subtitle}</p>
           </div>
         </div>
-        {action}
+        <div className="flex flex-wrap items-center gap-2">
+          {action}
+          <PngExportButton getNode={() => cardRef.current} name={pngName} />
+        </div>
       </div>
       <div className="p-4 pt-2">{children}</div>
     </section>
@@ -184,6 +192,7 @@ export default function ChartsSection({ trips }: Props) {
           title="Evolução Diária"
           subtitle="Volume de viagens por data com média móvel de 7 dias"
           icon={Activity}
+          pngName="evolucao-diaria"
           action={
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -298,6 +307,7 @@ export default function ChartsSection({ trips }: Props) {
         title="Distribuição por Turno"
         subtitle="Volume de entregas em cada turno"
         icon={BarChart3}
+        pngName="distribuicao-por-turno"
       >
         {turnos.length === 0 ? (
           <EmptyChart />
@@ -340,6 +350,7 @@ export default function ChartsSection({ trips }: Props) {
         title="Distribuição por Letra"
         subtitle="Volume de entregas por equipe/turma"
         icon={Users}
+        pngName="distribuicao-por-letra"
         action={
           <button
             type="button"

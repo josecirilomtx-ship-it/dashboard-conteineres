@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp, Truck, Trophy, Users } from "lucide-react";
+import PngExportButton from "@/components/PngExportButton";
 import type { Trip } from "@/lib/types";
 import { buildRanking, type RankItem } from "@/lib/analytics";
 import { formatDuration, formatNumber, formatPercent } from "@/lib/format";
@@ -23,19 +24,22 @@ function RankingPanel({
   icon: Icon,
   items,
   showWorkload = false,
+  pngName,
 }: {
   title: string;
   subtitle: string;
   icon: typeof Users;
   items: RankItem[];
   showWorkload?: boolean;
+  pngName: string;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const cardRef = useRef<HTMLElement | null>(null);
   const visible = expanded ? items : items.slice(0, DEFAULT_LIMIT);
   const max = items[0]?.trips ?? 1;
 
   return (
-    <section className="panel flex flex-col">
+    <section ref={cardRef} className="panel flex flex-col">
       <div className="panel-header">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
@@ -46,9 +50,12 @@ function RankingPanel({
             <p className="panel-subtitle">{subtitle}</p>
           </div>
         </div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
-          {formatNumber(items.length)} {items.length === 1 ? "participante" : "participantes"}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+            {formatNumber(items.length)} {items.length === 1 ? "participante" : "participantes"}
+          </span>
+          <PngExportButton getNode={() => cardRef.current} name={pngName} />
+        </div>
       </div>
 
       <div className="flex-1 px-3 py-2">
@@ -156,6 +163,7 @@ export default function Rankings({ trips }: Props) {
           subtitle="Agrupado por motorista e código"
           icon={Users}
           items={drivers}
+          pngName="entregas-por-motorista"
         />
         <RankingPanel
           title="Entregas por Cavalo"
@@ -163,6 +171,7 @@ export default function Rankings({ trips }: Props) {
           icon={Truck}
           items={horses}
           showWorkload
+          pngName="entregas-por-cavalo"
         />
       </div>
     </section>

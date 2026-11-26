@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { Timer } from "lucide-react";
+import PngExportButton from "@/components/PngExportButton";
 import type { Trip } from "@/lib/types";
 import { averageTimeByMaterial } from "@/lib/analytics";
 import { formatDuration, formatNumber } from "@/lib/format";
@@ -11,9 +12,10 @@ type Props = { trips: Trip[] };
 export default function MaterialTimeCard({ trips }: Props) {
   const materials = useMemo(() => averageTimeByMaterial(trips), [trips]);
   const max = Math.max(...materials.map((item) => item.averageMin ?? 0), 1);
+  const cardRef = useRef<HTMLElement | null>(null);
 
   return (
-    <section className="panel">
+    <section ref={cardRef} className="panel">
       <div className="panel-header">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
@@ -26,9 +28,12 @@ export default function MaterialTimeCard({ trips }: Props) {
             </p>
           </div>
         </div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
-          {materials.length} {materials.length === 1 ? "material" : "materiais"}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+            {materials.length} {materials.length === 1 ? "material" : "materiais"}
+          </span>
+          <PngExportButton getNode={() => cardRef.current} name="tempo-medio-por-material" />
+        </div>
       </div>
 
       <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-5">

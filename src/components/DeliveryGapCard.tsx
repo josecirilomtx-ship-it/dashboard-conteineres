@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import PngExportButton from "@/components/PngExportButton";
 import { Clock3, Timer } from "lucide-react";
 import type { Trip } from "@/lib/types";
 import {
@@ -82,9 +83,10 @@ export default function DeliveryGapCard({ trips }: Props) {
   const consideredGaps = rows.reduce((sum, row) => sum + row.gaps, 0);
   const totalGap = rows.reduce((sum, row) => sum + row.totalGap, 0);
   const overallAverage = consideredGaps > 0 ? totalGap / consideredGaps : null;
+  const cardRef = useRef<HTMLElement | null>(null);
 
   return (
-    <section className="panel">
+    <section ref={cardRef} className="panel">
       <div className="panel-header">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
@@ -97,9 +99,12 @@ export default function DeliveryGapCard({ trips }: Props) {
             </p>
           </div>
         </div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
-          {formatNumber(rows.length)} {rows.length === 1 ? "motorista" : "motoristas"}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+            {formatNumber(rows.length)} {rows.length === 1 ? "motorista" : "motoristas"}
+          </span>
+          <PngExportButton getNode={() => cardRef.current} name="intervalo-medio-entre-entregas" />
+        </div>
       </div>
 
       <div className="border-b border-slate-100 px-5 py-3">
