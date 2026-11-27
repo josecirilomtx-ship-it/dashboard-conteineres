@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import PngExportButton from "@/components/PngExportButton";
+import ClearFiltersButton from "@/components/ClearFiltersButton";
 import { Clock3, Timer } from "lucide-react";
 import type { Trip } from "@/lib/types";
 import {
@@ -64,6 +65,14 @@ export default function DeliveryGapCard({ trips }: Props) {
     if (value && startDate && value < startDate) setStartDate(value);
   };
 
+  const clearLocalFilters = () => {
+    setStartDate("");
+    setEndDate("");
+    setTurno("");
+    setMotorista("");
+    setLetra("");
+  };
+
   const selectedTrips = useMemo(
     () =>
       trips.filter((trip) => {
@@ -103,6 +112,7 @@ export default function DeliveryGapCard({ trips }: Props) {
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
             {formatNumber(rows.length)} {rows.length === 1 ? "motorista" : "motoristas"}
           </span>
+          <ClearFiltersButton onClear={clearLocalFilters} title="Limpar filtros de Intervalo entre Entregas" />
           <PngExportButton getNode={() => cardRef.current} name="intervalo-medio-entre-entregas" />
         </div>
       </div>

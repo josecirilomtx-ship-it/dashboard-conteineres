@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { AlertTriangle, CalendarDays, Container, Route, Timer } from "lucide-react";
 import PngExportButton from "@/components/PngExportButton";
+import ClearFiltersButton from "@/components/ClearFiltersButton";
 import { toPngFileName } from "@/lib/exportReport";
 import type { CountPoint, MaterialCount } from "@/lib/analytics";
 import type { Kpis } from "@/lib/types";
@@ -136,12 +137,15 @@ export default function KpiCards({
               <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${classes.icon}`}>
                 <Icon size={18} strokeWidth={1.9} />
               </span>
-              <PngExportButton
-                getNode={() =>
-                  sectionRef.current?.querySelector<HTMLElement>(`[data-png-card="${cardKey}"]`) ?? null
-                }
-                name={label}
-              />
+              <div className="flex items-center gap-1.5">
+                <ClearFiltersButton title={`Limpar filtros de ${label}`} />
+                <PngExportButton
+                  getNode={() =>
+                    sectionRef.current?.querySelector<HTMLElement>(`[data-png-card="${cardKey}"]`) ?? null
+                  }
+                  name={label}
+                />
+              </div>
             </div>
             <p className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
             <p className="mt-1 text-[28px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">

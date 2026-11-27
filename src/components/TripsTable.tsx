@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import PngExportButton from "@/components/PngExportButton";
+import ClearFiltersButton from "@/components/ClearFiltersButton";
 import {
   ArrowDown,
   ArrowUp,
@@ -158,6 +159,13 @@ export default function TripsTable({ trips }: Props) {
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-rose-200" /> Atraso
           </span>
+          <ClearFiltersButton
+            onClear={() => {
+              setSort({ key: "dataKey", dir: "desc" });
+              setPage(1);
+            }}
+            title="Limpar filtros da Tabela Analítica"
+          />
           <PngExportButton getNode={() => tableRef.current} name="tabela-analitica-de-viagens" />
         </div>
       </div>

@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import PngExportButton from "@/components/PngExportButton";
+import ClearFiltersButton from "@/components/ClearFiltersButton";
 import { CalendarDays, Clock3, Filter, Truck } from "lucide-react";
 import type { Trip } from "@/lib/types";
 import {
@@ -66,6 +67,14 @@ export default function FirstTripCard({ trips }: Props) {
     if (value && startDate && value < startDate) setStartDate(value);
   };
 
+  const clearLocalFilters = () => {
+    setStartDate("");
+    setEndDate("");
+    setShift("");
+    setMotorista("");
+    setLetra("");
+  };
+
   const rows = useMemo(
     () =>
       allRows.filter((row) => {
@@ -105,6 +114,10 @@ export default function FirstTripCard({ trips }: Props) {
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
             {formatNumber(rows.length)} {rows.length === 1 ? "registro" : "registros"}
           </span>
+          <ClearFiltersButton
+            onClear={clearLocalFilters}
+            title="Limpar filtros de Primeira e Última Viagem"
+          />
           <PngExportButton getNode={() => cardRef.current} name="primeira-e-ultima-viagem" />
         </div>
       </div>

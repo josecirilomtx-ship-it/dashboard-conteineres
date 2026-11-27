@@ -20,6 +20,8 @@ type Props = {
   resultCount: number;
   totalCount: number;
   onClear: () => void;
+  /** Oculta o cabeçalho quando o filtro é exibido dentro de um modal. */
+  hideHeader?: boolean;
 };
 
 const MONTHS = [
@@ -78,6 +80,7 @@ export default function FilterBar({
   resultCount,
   totalCount,
   onClear,
+  hideHeader = false,
 }: Props) {
   const set = <K extends keyof FilterState>(key: K, value: FilterState[K]) => {
     onChange({ ...filters, [key]: value });
@@ -135,26 +138,28 @@ export default function FilterBar({
 
   return (
     <section className="panel">
-      <div className="panel-header">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-            <Filter size={16} />
-          </span>
-          <div>
-            <h2 className="panel-title">Filtros globais</h2>
-            <p className="panel-subtitle">Todos os indicadores, gráficos e rankings são atualizados juntos.</p>
-          </div>
-          {activeCount > 0 && (
-            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
-              {activeCount} ativo{activeCount > 1 ? "s" : ""}
+      {!hideHeader && (
+        <div className="panel-header">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+              <Filter size={16} />
             </span>
-          )}
+            <div>
+              <h2 className="panel-title">Filtros globais</h2>
+              <p className="panel-subtitle">Todos os indicadores, gráficos e rankings são atualizados juntos.</p>
+            </div>
+            {activeCount > 0 && (
+              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                {activeCount} ativo{activeCount > 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
+          <button type="button" className="btn-soft py-1.5 text-xs" onClick={onClear}>
+            <RotateCcw size={14} />
+            Limpar filtros
+          </button>
         </div>
-        <button type="button" className="btn-soft py-1.5 text-xs" onClick={onClear}>
-          <RotateCcw size={14} />
-          Limpar filtros
-        </button>
-      </div>
+      )}
 
       <div className="space-y-4 p-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap">

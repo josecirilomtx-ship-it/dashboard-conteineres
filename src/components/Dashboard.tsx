@@ -14,6 +14,8 @@ import ChartsSection from "@/components/ChartsSection";
 import Rankings from "@/components/Rankings";
 import TripsTable from "@/components/TripsTable";
 import ExportButtons from "@/components/ExportButtons";
+import { ClearFiltersContext } from "@/components/ClearFiltersContext";
+import GlobalFiltersModal from "@/components/GlobalFiltersModal";
 import { applyFilters, defaultFilters, EMPTY_FILTERS, getDateBounds, uniqueSorted } from "@/lib/analytics";
 import {
   computeKpis,
@@ -27,7 +29,26 @@ import { parseWorkbook } from "@/lib/spreadsheet";
 import type { AuthUser, Dataset, FilterState } from "@/lib/types";
 
 const STORAGE_KEY = "dashboard-entregas:dataset:v1";
+const AUTO_SYNC_KEY = "dashboard-entregas:autosync:v1";
 const DRIVE_API_URL = "/api/entregas";
+
+type AutoSyncSettings = { enabled: boolean; intervalMin: number };
+
+function loadAutoSync(): AutoSyncSettings {
+  if (typeof window === "undefined") return { enabled: false, intervalMin: 10 };
+  try {
+    const raw = window.localStorage.getItem(AUTO_SYNC_KEY);
+    if (!raw) return { enabled: false, intervalMin: 10 };
+    const parsed = JSON.parse(raw) as Partial<AutoSyncSettings>;
+    const intervalMin = Number(parsed.intervalMin);
+    return {
+      enabled: parsed.enabled === true,
+      intervalMin: Number.isInteger(intervalMin) && intervalMin >= 1 && intervalMin <= 60 ? intervalMin : 10,
+    };
+  } catch {
+    return { enabled: false, intervalMin: 10 };
+  }
+}
 
 export default function Dashboard({ user }: { user: AuthUser }) {
   const router = useRouter();
@@ -37,6 +58,10 @@ export default function Dashboard({ user }: { user: AuthUser }) {
   const [loadingMessage, setLoadingMessage] = useState("Lendo planilha...");
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterState>(() => defaultFilters());
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  // Valor inicial igual ao do servidor; a preferência é carregada após a montagem.
+  const [autoSync, setAutoSync] = useState<AutoSyncSettings>({ enabled: false, intervalMin: 10 });
+  const [autoSyncReady, setAutoSyncReady] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const reportRef = useRef<HTMLDivElement>(null);
   const autoSyncedRef = useRef(false);
@@ -127,10 +152,12 @@ export default function Dashboard({ user }: { user: AuthUser }) {
   }, []);
 
   const syncDrive = useCallback(
-    async (force = false) => {
-      setError(null);
-      setLoading(true);
-      setLoadingMessage("Sincronizando Google Drive...");
+    async (force = false, silent = false) => {
+      if (!silent) {
+        setError(null);
+        setLoading(true);
+        setLoadingMessage("Sincronizando Google Drive...");
+      }
       try {
         const response = await fetch(DRIVE_API_URL, {
           method: force ? "POST" : "GET",
@@ -153,15 +180,18 @@ export default function Dashboard({ user }: { user: AuthUser }) {
         }
 
         setDataset(payload);
-        setFilters(defaultFilters());
+        // A sincronização automática preserva os filtros que o usuário está usando.
+        if (!silent) setFilters(defaultFilters());
       } catch (cause) {
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "Não foi possível sincronizar com o Google Drive.",
-        );
+        if (!silent) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Não foi possível sincronizar com o Google Drive.",
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     },
     [],
@@ -172,6 +202,33 @@ export default function Dashboard({ user }: { user: AuthUser }) {
     autoSyncedRef.current = true;
     void syncDrive();
   }, [hydrated, syncDrive]);
+
+  useEffect(() => {
+    setAutoSync(loadAutoSync());
+    setAutoSyncReady(true);
+  }, []);
+
+  useEffect(() => {
+    // Não grava o padrão antes de carregar a preferência salva.
+    if (!autoSyncReady) return;
+    try {
+      window.localStorage.setItem(AUTO_SYNC_KEY, JSON.stringify(autoSync));
+    } catch {
+      // Configuração não persistida: o valor continua válido nesta sessão.
+    }
+  }, [autoSync, autoSyncReady]);
+
+  const hasDataset = Boolean(dataset);
+  useEffect(() => {
+    if (!autoSync.enabled || !hasDataset) return;
+    const timer = window.setInterval(
+      () => {
+        void syncDrive(false, true);
+      },
+      autoSync.intervalMin * 60_000,
+    );
+    return () => window.clearInterval(timer);
+  }, [autoSync.enabled, autoSync.intervalMin, hasDataset, syncDrive]);
 
   const handleReset = useCallback(() => {
     setDataset(null);
@@ -204,6 +261,14 @@ export default function Dashboard({ user }: { user: AuthUser }) {
   }, [dataset, allTrips]);
 
   const filteredTrips = useMemo(() => applyFilters(activeTrips, filters), [activeTrips, filters]);
+  const clearAllFilters = useCallback(() => setFilters(EMPTY_FILTERS), []);
+  const openFilters = useCallback(() => setFiltersOpen(true), []);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const hasActiveFilters = Object.values(filters).some((value) => value.trim().length > 0);
+  const filterContextValue = useMemo(
+    () => ({ clearFilters: clearAllFilters, hasActiveFilters }),
+    [clearAllFilters, hasActiveFilters],
+  );
   const kpis = useMemo(() => computeKpis(filteredTrips), [filteredTrips]);
   const occurrenceTop = useMemo(() => topOccurrences(filteredTrips), [filteredTrips]);
   const shiftTotals = useMemo(() => deliveriesByShift(filteredTrips), [filteredTrips]);
@@ -222,7 +287,7 @@ export default function Dashboard({ user }: { user: AuthUser }) {
   );
 
   return (
-    <>
+    <ClearFiltersContext.Provider value={filterContextValue}>
       <input
         ref={fileInputRef}
         type="file"
@@ -245,6 +310,9 @@ export default function Dashboard({ user }: { user: AuthUser }) {
         onSyncDrive={() => void syncDrive(true)}
         onReset={handleReset}
         onLogout={() => void handleLogout()}
+        onOpenFilters={openFilters}
+        autoSync={autoSync}
+        onAutoSyncChange={setAutoSync}
       />
 
       <main className="mx-auto max-w-[1600px] space-y-4 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
@@ -294,7 +362,7 @@ export default function Dashboard({ user }: { user: AuthUser }) {
               bounds={bounds}
               resultCount={filteredTrips.length}
               totalCount={activeTrips.length}
-              onClear={() => setFilters(EMPTY_FILTERS)}
+              onClear={clearAllFilters}
             />
 
             <div ref={reportRef} className="space-y-4 rounded-2xl bg-white p-4">
@@ -342,6 +410,20 @@ export default function Dashboard({ user }: { user: AuthUser }) {
           Dados do Google Drive processados no servidor · uploads locais processados no navegador
         </span>
       </footer>
-    </>
+
+      <GlobalFiltersModal
+        open={filtersOpen}
+        onClose={closeFilters}
+        filters={filters}
+        onChange={setFilters}
+        options={options}
+        activeSheet={dataset?.activeSheet ?? "ALL"}
+        onSheetChange={handleSheetChange}
+        bounds={bounds}
+        resultCount={filteredTrips.length}
+        totalCount={activeTrips.length}
+        onClear={clearAllFilters}
+      />
+    </ClearFiltersContext.Provider>
   );
 }

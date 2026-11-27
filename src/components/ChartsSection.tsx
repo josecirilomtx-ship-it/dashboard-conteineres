@@ -16,6 +16,7 @@ import {
 } from "recharts";
 import { Activity, BarChart3, Layers3, TrendingUp, Users } from "lucide-react";
 import PngExportButton from "@/components/PngExportButton";
+import ClearFiltersButton from "@/components/ClearFiltersButton";
 import type { Trip } from "@/lib/types";
 import { countBy, dailySeries, stackedByLetraTurno } from "@/lib/analytics";
 
@@ -127,6 +128,7 @@ function ChartCard({
   icon: Icon,
   action,
   pngName,
+  onClear,
   children,
 }: {
   title: string;
@@ -134,6 +136,7 @@ function ChartCard({
   icon: typeof Activity;
   action?: React.ReactNode;
   pngName: string;
+  onClear?: () => void;
   children: React.ReactNode;
 }) {
   const cardRef = useRef<HTMLElement | null>(null);
@@ -152,6 +155,7 @@ function ChartCard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {action}
+          <ClearFiltersButton onClear={onClear} title={`Limpar filtros de ${title}`} />
           <PngExportButton getNode={() => cardRef.current} name={pngName} />
         </div>
       </div>
@@ -173,6 +177,11 @@ export default function ChartsSection({ trips }: Props) {
   const [crossMaterial, setCrossMaterial] = useState(false);
   const [showMediaMovel, setShowMediaMovel] = useState(true);
   const chart = useChartTheme();
+  const clearChartViews = () => {
+    setCrossTurno(false);
+    setCrossMaterial(false);
+    setShowMediaMovel(true);
+  };
   const tooltipStyle = {
     borderRadius: 12,
     border: `1px solid ${chart.tooltipBorder}`,
@@ -193,6 +202,7 @@ export default function ChartsSection({ trips }: Props) {
           subtitle="Volume de viagens por data com média móvel de 7 dias"
           icon={Activity}
           pngName="evolucao-diaria"
+          onClear={clearChartViews}
           action={
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -308,6 +318,7 @@ export default function ChartsSection({ trips }: Props) {
         subtitle="Volume de entregas em cada turno"
         icon={BarChart3}
         pngName="distribuicao-por-turno"
+        onClear={clearChartViews}
       >
         {turnos.length === 0 ? (
           <EmptyChart />
@@ -351,6 +362,7 @@ export default function ChartsSection({ trips }: Props) {
         subtitle="Volume de entregas por equipe/turma"
         icon={Users}
         pngName="distribuicao-por-letra"
+        onClear={clearChartViews}
         action={
           <button
             type="button"

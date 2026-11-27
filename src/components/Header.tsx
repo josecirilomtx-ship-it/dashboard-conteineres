@@ -1,8 +1,9 @@
 "use client";
 
-import { CloudDownload, Container, FileSpreadsheet, FileUp, Loader2, LogOut, RotateCcw } from "lucide-react";
+import { CloudDownload, Container, FileSpreadsheet, FileUp, Filter, Loader2, LogOut, RotateCcw } from "lucide-react";
 import MasterControls from "@/components/MasterControls";
 import ThemeToggle from "@/components/ThemeToggle";
+import AutoSyncControl from "@/components/AutoSyncControl";
 import type { AuthUser } from "@/lib/types";
 import { formatDateTimeBR, formatNumber } from "@/lib/format";
 
@@ -17,6 +18,9 @@ type Props = {
   onSyncDrive: () => void;
   onReset: () => void;
   onLogout: () => void;
+  onOpenFilters: () => void;
+  autoSync: { enabled: boolean; intervalMin: number };
+  onAutoSyncChange: (value: { enabled: boolean; intervalMin: number }) => void;
 };
 
 export default function Header({
@@ -30,6 +34,9 @@ export default function Header({
   onSyncDrive,
   onReset,
   onLogout,
+  onOpenFilters,
+  autoSync,
+  onAutoSyncChange,
 }: Props) {
   const initials = user.username.slice(0, 2).toLocaleUpperCase("pt-BR");
 
@@ -53,6 +60,16 @@ export default function Header({
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
           <ThemeToggle />
 
+          <button
+            type="button"
+            className="btn-soft h-10 w-10 px-0"
+            onClick={onOpenFilters}
+            title="Filtros globais"
+            aria-label="Filtros globais"
+          >
+            <Filter size={16} />
+          </button>
+
           {fileName && (
             <div className="hidden max-w-[280px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 md:flex">
               <FileSpreadsheet className="shrink-0 text-emerald-600" size={16} />
@@ -70,14 +87,22 @@ export default function Header({
             className="btn-primary"
             onClick={onSyncDrive}
             disabled={loading}
-            title="Buscar a versão mais recente no Google Drive"
+            title="Sincronização manual com o Google Drive"
           >
             {loading ? <Loader2 className="animate-spin" size={16} /> : <CloudDownload size={16} />}
             <span className="hidden md:inline">
-              {loading ? "Sincronizando..." : "Sincronizar Google Drive"}
+              {loading ? "Sincronizando..." : "Sincronização manual"}
             </span>
-            <span className="md:hidden">{loading ? "Sincronizando..." : "Sincronizar"}</span>
+            <span className="md:hidden">{loading ? "Sincronizando..." : "Manual"}</span>
           </button>
+
+          <AutoSyncControl
+            enabled={autoSync.enabled}
+            intervalMin={autoSync.intervalMin}
+            isMaster={user.role === "master"}
+            syncing={loading}
+            onChange={onAutoSyncChange}
+          />
 
           <button type="button" className="btn-soft" onClick={onNewFile} disabled={loading}>
             {loading ? <Loader2 className="animate-spin" size={16} /> : <FileUp size={16} />}

@@ -3,6 +3,7 @@
 import { useMemo, useRef } from "react";
 import { Timer } from "lucide-react";
 import PngExportButton from "@/components/PngExportButton";
+import ClearFiltersButton from "@/components/ClearFiltersButton";
 import type { Trip } from "@/lib/types";
 import { averageTimeByMaterial } from "@/lib/analytics";
 import { formatDuration, formatNumber } from "@/lib/format";
@@ -32,6 +33,7 @@ export default function MaterialTimeCard({ trips }: Props) {
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
             {materials.length} {materials.length === 1 ? "material" : "materiais"}
           </span>
+          <ClearFiltersButton title="Limpar filtros de Tempo Médio por Material" />
           <PngExportButton getNode={() => cardRef.current} name="tempo-medio-por-material" />
         </div>
       </div>

@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp, Truck, Trophy, Users } from "lucide-react";
 import PngExportButton from "@/components/PngExportButton";
+import ClearFiltersButton from "@/components/ClearFiltersButton";
 import type { Trip } from "@/lib/types";
 import { buildRanking, type RankItem } from "@/lib/analytics";
 import { formatDuration, formatNumber, formatPercent } from "@/lib/format";
@@ -54,6 +55,7 @@ function RankingPanel({
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
             {formatNumber(items.length)} {items.length === 1 ? "participante" : "participantes"}
           </span>
+          <ClearFiltersButton onClear={() => setExpanded(false)} title={`Limpar filtros de ${title}`} />
           <PngExportButton getNode={() => cardRef.current} name={pngName} />
         </div>
       </div>
