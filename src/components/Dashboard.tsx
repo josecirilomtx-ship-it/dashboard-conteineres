@@ -26,27 +26,26 @@ import {
 } from "@/lib/analytics";
 import { formatDateTimeBR } from "@/lib/format";
 import { parseWorkbook } from "@/lib/spreadsheet";
+import { AUTO_SYNC_KEY, DEFAULT_AUTO_SYNC, LOGIN_SYNC_KEY } from "@/lib/sync";
+import type { AutoSyncSettings } from "@/lib/sync";
 import type { AuthUser, Dataset, FilterState } from "@/lib/types";
 
 const STORAGE_KEY = "dashboard-entregas:dataset:v1";
-const AUTO_SYNC_KEY = "dashboard-entregas:autosync:v1";
 const DRIVE_API_URL = "/api/entregas";
 
-type AutoSyncSettings = { enabled: boolean; intervalMin: number };
-
 function loadAutoSync(): AutoSyncSettings {
-  if (typeof window === "undefined") return { enabled: false, intervalMin: 10 };
+  if (typeof window === "undefined") return DEFAULT_AUTO_SYNC;
   try {
     const raw = window.localStorage.getItem(AUTO_SYNC_KEY);
-    if (!raw) return { enabled: false, intervalMin: 10 };
+    if (!raw) return DEFAULT_AUTO_SYNC;
     const parsed = JSON.parse(raw) as Partial<AutoSyncSettings>;
     const intervalMin = Number(parsed.intervalMin);
     return {
-      enabled: parsed.enabled === true,
-      intervalMin: Number.isInteger(intervalMin) && intervalMin >= 1 && intervalMin <= 60 ? intervalMin : 10,
+      enabled: parsed.enabled !== false,
+      intervalMin: Number.isInteger(intervalMin) && intervalMin >= 1 && intervalMin <= 60 ? intervalMin : 1,
     };
   } catch {
-    return { enabled: false, intervalMin: 10 };
+    return DEFAULT_AUTO_SYNC;
   }
 }
 
@@ -60,12 +59,13 @@ export default function Dashboard({ user }: { user: AuthUser }) {
   const [filters, setFilters] = useState<FilterState>(() => defaultFilters());
   const [filtersOpen, setFiltersOpen] = useState(false);
   // Valor inicial igual ao do servidor; a preferência é carregada após a montagem.
-  const [autoSync, setAutoSync] = useState<AutoSyncSettings>({ enabled: false, intervalMin: 10 });
+  const [autoSync, setAutoSync] = useState<AutoSyncSettings>(DEFAULT_AUTO_SYNC);
   const [autoSyncReady, setAutoSyncReady] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const reportRef = useRef<HTMLDivElement>(null);
   const autoSyncedRef = useRef(false);
-  const hadStoredDatasetRef = useRef(false);
+  const loginSyncRef = useRef(false);
+  const autoSyncInitRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -73,7 +73,6 @@ export default function Dashboard({ user }: { user: AuthUser }) {
       if (raw) {
         const parsed = JSON.parse(raw) as Dataset;
         if (parsed && parsed.sheets && typeof parsed.sheets === "object") {
-          hadStoredDatasetRef.current = true;
           setDataset(parsed);
         }
       }
@@ -198,15 +197,29 @@ export default function Dashboard({ user }: { user: AuthUser }) {
   );
 
   useEffect(() => {
-    if (!hydrated || autoSyncedRef.current || hadStoredDatasetRef.current) return;
+    // O Strict Mode do dev executa efeitos de montagem duas vezes; o sinal de
+    // login só pode ser consumido uma vez.
+    if (autoSyncInitRef.current) return;
+    autoSyncInitRef.current = true;
+    let freshLogin = false;
+    try {
+      freshLogin = window.sessionStorage.getItem(LOGIN_SYNC_KEY) === "1";
+      window.sessionStorage.removeItem(LOGIN_SYNC_KEY);
+    } catch {
+      // sessionStorage indisponível: mantém a preferência já salva.
+    }
+    loginSyncRef.current = freshLogin;
+    // Todo login começa com sincronização automática ativa a cada 1 minuto.
+    setAutoSync(freshLogin ? DEFAULT_AUTO_SYNC : loadAutoSync());
+    setAutoSyncReady(true);
+  }, []);
+
+  useEffect(() => {
+    // A cada login, buscar a versão mais recente do Google Drive.
+    if (!hydrated || !loginSyncRef.current || autoSyncedRef.current) return;
     autoSyncedRef.current = true;
     void syncDrive();
   }, [hydrated, syncDrive]);
-
-  useEffect(() => {
-    setAutoSync(loadAutoSync());
-    setAutoSyncReady(true);
-  }, []);
 
   useEffect(() => {
     // Não grava o padrão antes de carregar a preferência salva.

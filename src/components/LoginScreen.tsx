@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Container, Loader2, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { LOGIN_SYNC_KEY } from "@/lib/sync";
 import type { AuthUser } from "@/lib/types";
 
 const SESSION_CHECK_TIMEOUT_MS = 4000;
@@ -102,6 +103,14 @@ export default function LoginScreen() {
           setError("Não foi possível contatar o servidor. Verifique a conexão e tente novamente.");
         }
         return;
+      }
+
+      // Sinaliza ao Dashboard que este acesso é um login: ele sincroniza o
+      // Google Drive e redefine o auto-sync para 1 minuto.
+      try {
+        window.sessionStorage.setItem(LOGIN_SYNC_KEY, "1");
+      } catch {
+        // sessionStorage indisponível: o Dashboard mantém a preferência salva.
       }
 
       // Atualiza o utilizador autenticado diretamente no estado da aplicação e

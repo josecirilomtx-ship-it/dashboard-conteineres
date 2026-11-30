@@ -23,6 +23,7 @@ export default function AutoSyncControl({
   const [open, setOpen] = useState(false);
   const [draftInterval, setDraftInterval] = useState(intervalMin);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const intervalLabel = `${intervalMin} ${intervalMin === 1 ? "minuto" : "minutos"}`;
 
   useEffect(() => {
     setDraftInterval(intervalMin);
@@ -50,12 +51,15 @@ export default function AutoSyncControl({
     return (
       <button
         type="button"
-        className="btn-soft h-10 w-10 px-0"
+        className="btn-soft h-10 px-2.5"
         disabled
-        title="Somente MASTER_USER pode configurar a sincronização automática"
-        aria-label="Sincronização automática restrita ao MASTER_USER"
+        title={`Sincronização automática a cada ${intervalLabel}. Somente MASTER_USER pode alterar o intervalo.`}
+        aria-label={`Sincronização automática a cada ${intervalLabel}${enabled ? ", ativada" : ", desativada"}. Somente MASTER_USER pode alterar.`}
       >
         <Lock size={16} />
+        <span className="hidden md:inline">Auto · {intervalMin} min</span>
+        <span className="md:hidden">{intervalMin}m</span>
+        {enabled && <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />}
       </button>
     );
   }
@@ -72,10 +76,10 @@ export default function AutoSyncControl({
         className="btn-soft h-10 px-2.5"
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
-        aria-label={`Sincronização automática a cada ${intervalMin} minutos${enabled ? ", ativada" : ", desativada"}`}
+        aria-label={`Sincronização automática a cada ${intervalLabel}${enabled ? ", ativada" : ", desativada"}`}
         title={
           enabled
-            ? `Sincronização automática ativa a cada ${intervalMin} minutos`
+            ? `Sincronização automática ativa a cada ${intervalLabel}`
             : "Ativar sincronização automática com o Google Drive"
         }
         style={
@@ -95,6 +99,9 @@ export default function AutoSyncControl({
           <p className="text-sm font-semibold text-slate-900">Sincronização automática</p>
           <p className="mt-0.5 text-[11px] text-slate-500">
             Atualiza os dados do Google Drive periodicamente sem apagar seus filtros.
+          </p>
+          <p className="mt-1 text-[10px] text-slate-400">
+            A cada login, o intervalo volta para 1 minuto para todos os usuários.
           </p>
 
           <label className="mt-3 block">
