@@ -54,6 +54,9 @@ export default function Header({
             <p className="truncate text-[11px] text-slate-500">
               {lastUpdated ? `Atualizado em ${formatDateTimeBR(lastUpdated)}` : "Painel operacional de contêineres"}
             </p>
+            <span className="mt-1 inline-flex items-center rounded-lg border border-indigo-300 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-indigo-700">
+              Versão {process.env.NEXT_PUBLIC_VERSION_DATE ?? "—"}
+            </span>
           </div>
         </div>
 

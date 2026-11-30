@@ -388,8 +388,7 @@ export default function Dashboard({ user }: { user: AuthUser }) {
                   </p>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  Versão {process.env.NEXT_PUBLIC_VERSION_DATE ?? "—"} · Gerado em{" "}
-                  {formatDateTimeBR(new Date().toISOString())}
+                  Gerado em {formatDateTimeBR(new Date().toISOString())}
                 </p>
               </div>
 
